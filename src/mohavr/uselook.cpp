@@ -298,6 +298,33 @@ void RecordPlant(std::uintptr_t ctrl) {
     const std::string state = names::StateName(ctrl);
     const int yaw = reinterpret_cast<const int*>(ctrl + addr::kActorRotation)[1] & 0xFFFF;
     const bool planting = state == "PlayerPlacingDemoCharge";
+    // Once per plant, a second in: what the game's own line for the charge's "shot" meets -- from its eye along the
+    // controller's rotation (the actor that shot hits is sent the level's DemoChargePlaced event).
+    static DWORD plantSince = 0;
+    static bool traced = false;
+    if (!planting) {
+        plantSince = 0;
+        traced = false;
+    } else if (!plantSince) {
+        plantSince = GetTickCount() | 1u;
+    } else if (!traced && GetTickCount() - plantSince > 1000) {
+        traced = true;
+        float eye[3] = {}, ep = 0.0f, ey = 0.0f;
+        if (view::GameCamera(eye, ep, ey)) {
+            const int* r = reinterpret_cast<const int*>(ctrl + addr::kActorRotation);
+            const float k = 3.14159265f / 32768.0f;
+            const float p = static_cast<float>(static_cast<std::int16_t>(r[0] & 0xFFFF)) * k, y = static_cast<float>(r[1] & 0xFFFF) * k;
+            const float end[3] = {eye[0] + 2000.0f * std::cos(p) * std::cos(y), eye[1] + 2000.0f * std::cos(p) * std::sin(y),
+                                  eye[2] + 2000.0f * std::sin(p)};
+            float hit[3] = {};
+            std::uintptr_t actor = 0;
+            const bool got = aim::WorldTrace(Obj(ctrl, "Pawn"), eye, end, hit, &actor);
+            const float d[3] = {hit[0] - eye[0], hit[1] - eye[1], hit[2] - eye[2]};
+            MLOG("uselook: plant -- the game's own line (the controller's pitch %.1f yaw %.1f deg, from its eye) meets %s%s at %.1f m",
+                 p * 57.2958f, static_cast<float>(static_cast<std::int16_t>(r[1] & 0xFFFF)) * 360.0f / 65536.0f,
+                 got ? names::Name(actor).c_str() : "nothing", got ? (" (" + names::ClassName(actor) + ")").c_str() : "", Len(d) / 100.0f);
+        }
+    }
     if (state == lastState && (!planting || yaw == lastYaw)) return;
     if (g_plantLines++ > 600) return;
     float fwd[3] = {}, cl[3] = {}, cp = 0.0f, cy = 0.0f;

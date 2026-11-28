@@ -2249,13 +2249,17 @@ hud, then hold X."
   (`PlayerPlacingDemoCharge`: `SetRotation(LerpRot(MountStartingRot, the charge's yaw))` over DemoPlaceTime) and the
   view with it -- the head's heading in the world from -145.3 (on the charge) to 64.7: the world spun 150 deg in a third
   of a second and the player was left looking away from the charge for the rest of the plant. D117's own test then
-  held the prompt back ("the head faces away"). A player who has not turned gets the same yank, up to the 45 deg the
-  look test allows.
+  held the prompt back ("the head faces away"). A player who has not turned is turned too, by however far the charge's
+  own yaw is from his heading (the turn is to the spot's yaw, not to the direction of it; only a case where the two
+  agree was measured).
 - **What:** `[Comfort] PlantTurn=0` (shipped; 1 = the game's turn). While the controller is in `PlayerPlacingDemoCharge`
   the view's heading is the one the plant began with (`MountStartingRot.Yaw`, the script's own record), whatever the
   game's camera does (`uselook::HeldYaw`, read in the view hook: it sets the heading the eyes, the hands and the aim are
-  mapped with). The game is left to turn the soldier -- its plant animation and the charge are placed for a soldier
-  facing the charge, which is where the player is looking. When the state ends the controller's yaw is written back to
+  mapped with). The game is left to turn the soldier, so that what it places by his heading lands where the player is
+  looking. Measured for the charge in the hand: its mesh sits 142-143 deg round in the world in every run, held or not
+  (in the held runs "-31 -20" in the view's frame: behind the held heading, so ahead of the head). The arms: not
+  measured. Through a held plant the head's pitch is not written to the controller (the game's level pitch stays, as
+  D120's shot wants). When the state ends the controller's yaw is written back to
   that heading, and the view is held two more Draws (the frame whose camera still has the charge's yaw). Independent
   of `UseDirection`.
 - **Proven [S]** (charge1.ps1 -Plant, background mode, the shipped defaults; logs/charge-d1-MOHAVR.log):
@@ -2276,3 +2280,27 @@ hud, then hold X."
   and each level's actors found by what the arrays hold: a level's first actor is its WorldInfo); `mohavr use respawn <gun>`;
   `mohavr use goto <n> [back] [turn]`; `mohavr use plant` records the controller's state and yaw for 60 s; `mohavr use
   hold 0|1|ini`. The charge the test plants goes off 4 s later beside the player ("the game's screen tint runs").
+
+### D120. The game aims a charge's plant -- Decided 2026-11-29
+- **Found** while checking D119 (the logs of five plants on the same spot, logs/charge-*-MOHAVR.log): a charge is
+  planted by "firing" it. `EALADemoCharge.ProcessInstantHit` puts the explosive at the spot whatever the shot hit -- and
+  sends the level's `SeqEvent_DemoChargePlaced` to **the actor the shot hit**. The mod aims every shot of the player's
+  along the gun hand's ray (M7), this one too.
+
+  | run | the plant's shot | hit | the level's cutscene after ("melee: off -- a cinematic") |
+  |---|---|---|---|
+  | c5 (the game's turn; the test hand's ray then at the gun) | the hand's ray | `MOHAFlakwirling20mm_0`, 0.6 m | yes |
+  | h1, d1, d2 (the view held; the test hand's ray elsewhere) | the hand's ray | a wall (`...BSP_StaticMeshActor_1`), 1.4-3.7 m | **no** |
+  | e1, e2 (this change) | the game's own | `MOHAFlakwirling20mm_0`, 0.6 m (the same line traced by the test) | yes |
+
+  So since M7 a plant registered with the level only if the gun hand happened to point at the gun as the plant
+  finished. No player has reported it (a hand held out in front of a gun 0.6 m away mostly points at it).
+- **What:** while the pawn's weapon is an `EALADemoCharge` the hand's aim stands down (aim.cpp, as for a manned gun):
+  the game's own `GetBaseAimRotation` goes through -- the heading it has just turned the soldier to, level. No switch:
+  a fix of the mod's own aim, and the charge has nothing to aim at.
+- **Proven [S]** (charge1.ps1 -Plant -After 25, background mode, the shipped defaults; logs/charge-e2-MOHAVR.log): "aim:
+  a demolition charge in hand -- the game aims its plant"; the game's line (pitch 0.0, yaw -145.3) meets the gun at
+  0.6 m; the plant over, the level's cutscene runs 12 s; then "aim: the charge gone -- the hand aims again", the aim
+  ray back, the Garand in hand, the head tracked. D119's hold as before.
+- **Not proven:** on an intact gun in its own mission (this one is a blown-up gun given its spot again; what its
+  cutscene and Kismet do the first time round was not seen); the other things a level may hang on that event.

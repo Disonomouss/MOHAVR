@@ -23,6 +23,9 @@ needs no foreground, keyboard or mouse (the game is told it has the focus and ca
 driven by the virtual pad; `tools/focus.py watch` proves it: a cycle and D117's whole test with the game's processes never
 in the foreground). Focus, cursor and pause tests and the release check stay in the foreground mode. Open: with nobody
 at the PC; Steam's copy.
+**The game aims a charge's plant** (2026-11-29, D120): planting "fires" the charge, and the level's charge-placed event
+goes to whatever that shot hits; the mod's hand aim sent it wherever the gun hand pointed (in three of four test plants a
+wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Not released.
 **Planting a charge no longer turns the view** (2026-11-29, D119): the game turns the soldier to the charge as a plant
 starts -- measured 150 deg in 0.32 s for a player who had turned round for real, the world with him. `[Comfort]
 PlantTurn=0` keeps the view's heading through the plant and puts the soldier's back after. Proven on a real charge spot in

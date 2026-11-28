@@ -2508,6 +2508,8 @@ soldier is turned. Before, after turning round for real, you had to turn with th
 5. During the plant: do your hands and the charge look right? Is the dip of the view (the game crouches to plant) all
    right?
 6. With a gun or a crate lying next to a charge: does the prompt offer the one you face?
+7. After a plant (D120): does the mission go on as it should -- the gun blown up, the objective ticked, the cutscene if
+   there is one -- wherever your gun hand was pointing? Did a plant ever "not count" before?
 
 ## Template
 

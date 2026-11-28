@@ -549,6 +549,25 @@ void OnPlayerView(std::uintptr_t ctrl, const float (&shotStart)[3]) {
         Publish(0.0f, 0);
         return;
     }
+    // D119: a demolition charge is "fired" to plant it, and the actor that shot hits is sent the level's DemoChargePlaced
+    // event (EALADemoCharge.ProcessInstantHit) -- the gun the charge is on, when the shot goes where the game aims it: along
+    // the heading it has just turned the soldier to. With the hand's ray it went wherever the gun hand pointed (measured: a
+    // wall, 1.4 m off). The game aims it.
+    {
+        static bool charge = false;
+        const int wo = names::PropertyOffset(pawn, "Weapon");
+        const bool now = wo >= 0 && names::IsA(names::ReadPointer(pawn + wo), "EALADemoCharge");
+        if (now != charge) {
+            charge = now;
+            static int logged = 0;
+            if (logged++ < 12) MLOG("aim: %s", now ? "a demolition charge in hand -- the game aims its plant (no hand ray)" : "the charge gone -- the hand aims again");
+        }
+        if (now) {
+            g_frame.valid = false;
+            Publish(0.0f, 0);
+            return;
+        }
+    }
     // The aiming pose: the head, or a controller when the host has it this frame.
     shared::Pose pose{};
     if (g_cfg.aimMode == 1) {

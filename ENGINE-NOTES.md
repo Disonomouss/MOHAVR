@@ -2407,6 +2407,11 @@ So 0.8.0's features aren't the cause. The VR path (D3D9On12, two views) is.
   DemoChargeCSA.Rotation.Yaw, 0), t))` -- the soldier turned to the charge's own yaw, 150 deg in the test. About 3 s
   after the press the charge is placed (`StartFire(0)`, `OnPlacedDemoCharge`), the state returns to `PlayerWalking` and
   the gun comes back; the charge goes off 4 s later. Releasing the pad's A after 1 s did not stop it.
+  - **The plant is a shot** (D120): `StartFire(0)` on the `EALADemoCharge` -> an instant-hit trace along
+    `GetBaseAimRotation` -> `ProcessInstantHit`: the explosive spawned at the spot (`GetDemoChargePosAndRot`:
+    `csaList[0]`'s location and rotation) whatever was hit, and `Impact.HitActor.TriggerEventClass(SeqEvent_DemoChargePlaced)`
+    -- the level's event goes to the actor the trace hit. The game's own line (the eye, pitch 0, the charge's yaw) meets
+    the gun at 0.6 m; Husky's level answers with a 12 s cutscene that moves the player.
 - **The loaded levels and their actors** (uselook.cpp `Levels`, `LevelActors`; no offset pinned): UWorld (`addr::kGWorld`)
   has an array of its ULevels, and each ULevel an array of actors whose first entry is that level's WorldInfo. The
   harness's save: 16 levels, 11,751 actors (10,540 in the first).

@@ -1609,7 +1609,8 @@ void OnViewPoint(SafetyHookContext& ctx) {
                     const Vec3 f = QuatRotate(head, 0.0f, 0.0f, -1.0f);
                     mounted::SetPitch(aim::LocalPlayerPawn(), std::atan2(f.y, std::sqrt(f.x * f.x + f.z * f.z)));
                 }
-            } else if (g_cfg.aimHeadPitch && !g_cinema && g_viewIsPlayers) {
+            } else if (g_cfg.aimHeadPitch && !g_cinema && g_viewIsPlayers && !uselook::HeldYaw(held)) {
+                // (D119: through a held plant the controller's pitch is the game's -- level, as its plant's shot expects.)
                 const Vec3 f = QuatRotate(head, 0.0f, 0.0f, -1.0f);  // LOCAL is gravity-aligned: +Y up
                 const float pitch = std::atan2(f.y, std::sqrt(f.x * f.x + f.z * f.z));
                 *reinterpret_cast<int*>(ctrl + addr::kActorRotation) = RadToUnr(pitch) & 0xFFFF;

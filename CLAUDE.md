@@ -101,7 +101,8 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   A real charge (D119): `work/research/tests/charge1.ps1 [-Plant] [-Turn deg]` -- `mohavr use find` lists every action in
   the loaded levels and the AA guns, `respawn <gun>` gives a blown-up gun its charge spot again (the save's four are),
   `goto <n> [back] [turn]` stands the player at one, `plant` records the controller's yaw through a plant, `hold 0|1|ini`
-  switches `[Comfort] PlantTurn` at run time; pad `--buttons a --dur 6` holds the use button.
+  switches `[Comfort] PlantTurn` at run time; pad `--buttons a --dur 6` holds the use button. `-After 25` waits out the
+  level's cutscene that a registered plant starts ("melee: off -- a cinematic": D120).
 - Scope tests (SCOPE-DESIGN 3): the simulator reports both eyes at the head's centre, so a test puts the eyepiece before the
   head's centre (`work/research/tests/scope3.ps1 -Gun -Key -Ex -Ey -Ez -Pitch -Zoom`); the host logs "scope: looking
   through" and "the lens shown"; `Debug.ScopeView=1` renders the scope view always (from the right eye).
