@@ -12,6 +12,7 @@
 #include "addresses.hpp"
 #include "mounted.hpp"
 #include "pickup.hpp"
+#include "uselook.hpp"
 #include "script_call.hpp"
 #include "loadout.hpp"
 #include "aim.hpp"
@@ -282,6 +283,7 @@ bool Install(const Config& cfg) {
     g_cfg = cfg;
     mounted::Configure(cfg.mountedGame, cfg.mountedHands);
     pickup::Configure(cfg.grabPickup);
+    uselook::Configure(cfg.useHead);  // D117
     loadout::Configure(cfg.loadoutList);  // D79  // D77 (the grab pickup; here with the mounted gun's, both read once at start)
     // Weapon.SprintArms, WalkArms and JumpArms are their own switches: they work whatever Weapon.ViewModel is (the game
     // camera's sprint shake, walk sway and landing dip come from the arms too).

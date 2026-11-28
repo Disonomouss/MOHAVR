@@ -31,6 +31,7 @@
 #include "falltrace.hpp"
 #include "mounted.hpp"
 #include "pickup.hpp"
+#include "uselook.hpp"
 #include "loadout.hpp"
 #include "pointer.hpp"
 #include "render_res.hpp"
@@ -535,6 +536,7 @@ void RunTestCommands(const std::uintptr_t* players) {
         if (falltrace::TestCommand(line)) continue;  // "mohavr falltrace ..." (GOAL C3)
         if (mounted::TestCommand(line)) continue;  // "mohavr mg ..." (GOAL D)
         if (pickup::TestCommand(line)) continue;   // "mohavr pickup ..." (D77)
+        if (uselook::TestCommand(line)) continue;  // "mohavr use ..." (D117)
         if (loadout::TestCommand(line)) continue;  // "mohavr ui" (D79)
         if (armsik::TestCommand(line)) continue;   // "mohavr arm trace" (D98)
         if (pointer::TestCommand(line)) continue;  // "mohavr cursor x y", "mohavr click" (D103)
@@ -646,6 +648,7 @@ void __fastcall Hook_Draw(void* self, void* /*edx*/, void* viewport, void* canva
     scope::OnDraw(hdr);
     knife::OnDraw(hdr);
     pickup::OnDraw(hdr);  // D77
+    uselook::OnDraw();    // D117
     mounted::OnDraw(hdr);  // D78
     loadout::OnDraw(hdr);  // D79
     // D101 (a player's log: mid-mission the game went full screen at 3840x2160 -- Alt+Enter, now swallowed by the window
@@ -2282,6 +2285,8 @@ bool HeadInWorld(float (&pos)[3], float& yaw, float& unitsPerMeter) {
     yaw = g_world.yaw;
     return true;
 }
+
+bool HeadViewNow() { return g_world.valid && g_viewIsPlayers && !g_cinema; }
 
 bool HeadForwardInWorld(float (&fwd)[3]) {
     if (!g_world.valid) return false;

@@ -2368,6 +2368,19 @@ So 0.8.0's features aren't the cause. The VR path (D3D9On12, two views) is.
   - Soldiers drop by chance only (`MOHAInventoryManager`, the level's drop table, when the player kills them; the AI's
     `TossWeapon` is empty).
   - `mohavr pickup drop` uses `EALAWeapon.DropFrom` for a pickup every time.
+- **The prompt's look test** (D117; `MOHAPlayerController.UpdateCSAList`, called from PlayerTick): for each action in
+  `csaList` with the pawn inside its cylinder (`|GetPosition() - Pawn.Location| < CylinderComponent.CollisionRadius`; a
+  dropped gun's is 200), `dot = Normal(csa.Location - cameraLoc) dot Vector(cameraRot)` from `GetPlayerViewPoint`; with
+  `bLookAt` and `dot < fLookAtThreshold` (0.7) it is `bDirty` (no prompt; `UsedBy` returns false). `fWeight = (dot + 1 -
+  |csa.Location - Pawn.Location| / InteractDistance) * fWeightScale`, -100 when dirty; the heaviest becomes
+  `csaList[0]`, the one shown and used. Between the radius and radius + 100 it is dirty; beyond, removed.
+  - bLookAt defaults: on in `MOHACSA`, `MOHACSASpawnable`, `MOHADemoChargeCSA`; off in `MOHAWeaponCSA`,
+    `MOHAPickupCrateCSA`, `MOHAGrenadeCSA`, `MOHAMountedGunCSA` (its 0.85 threshold unused by script), `MOHALadderCSA`.
+  - **The game's camera in VR** (measured, `mohavr use list`): its yaw is the controller's (a real turn of the head
+    leaves it), its pitch the head's (-60 with the head 60 down).
+  - Other tests on the same heading: `MOHALadderCSA` (the pawn's rotation against the ladder, the controller's pitch),
+    `PlayerController.GetTriggerUseList` (Kismet "Used": the camera's dot >= 0), `FindMountedGunToUse` (ranks by the
+    pawn's rotation).
 - **A manned MG42's camera:**
   - **Yaw:** the controller's yaw plus `rMGRot.Yaw` (measured: rMGRot 1750 -> camera -169.2 with the controller at
     -178.8).

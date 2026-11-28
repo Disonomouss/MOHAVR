@@ -49,6 +49,9 @@ bool PoseToWorld(const shared::Pose& p, float (&pos)[3], float (&fwd)[3], float&
 bool PoseFrameToWorld(const shared::Pose& p, float (&pos)[3], float (&axes)[3][3], float& unitsPerMeter);
 // The tracked head of that view in the world (Unreal units), the game's yaw (radians) and the scale in use.
 bool HeadInWorld(float (&pos)[3], float& yaw, float& unitsPerMeter);
+// D117: that view is the one being drawn now -- the player's own, head-tracked (not a cutscene's camera, not the cinema
+// screen): the head is where the player looks from.
+bool HeadViewNow();
 // D93: the head's forward in the world (Unreal axes), from the same mapping.
 bool HeadForwardInWorld(float (&fwd)[3]);
 // A LOCAL-space vector (metres, OpenXR axes) as a world vector in Unreal units, turned like that view.

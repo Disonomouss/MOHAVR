@@ -2104,3 +2104,54 @@ hud, then hold X."
   is quiet", "the game exited"; no crash dump). Cause not established: the player was at the PC about then, and D115's
   note describes the same picture. No two-handed hold happened in that run, so D116's code did not run in it; the same
   binaries then passed the sweep and a cycle.
+
+### D117. A use prompt's look test takes the head's direction -- Decided 2026-11-29
+- **Why:** players who turn round for real: "the position they are facing vs what the game thinks they are facing do not
+  line up. So when a prompt to interact with an item is in front of them, they need to turn in game to be able to
+  interact with it."
+- **Cause** (the script, `MOHAPlayerController.UpdateCSAList`, each PlayerTick; ENGINE-NOTES, "The prompt's look test"):
+  an action with `bLookAt` shows its prompt, and takes the use button (`UsedBy` refuses while `bDirty`), only while the
+  game's camera looks within `fLookAtThreshold` (0.7: 45 deg) of it. The camera is `GetPlayerViewPoint`: the soldier's
+  heading, which a real turn does not change (D20, D93: it is turned by the stick only), with the head's pitch (measured:
+  the camera pitch -60 with the head 60 down). bLookAt is on for the plain `MOHACSA` (a level's "use" spots),
+  `MOHACSASpawnable` and `MOHADemoChargeCSA` (the charges); off for weapons, crates, grenades, mounted guns and ladders.
+- **What:** `[Controls] UseDirection=head` (shipped; `body` = the game's own). src/mohavr/uselook.cpp, per Draw: for each
+  listed bLookAt action the pawn is inside the cylinder of, the script's own test with the head as the camera (the
+  head's position and line of sight). Where its answer differs from the game camera's -- or the camera's dot is within
+  0.03 of the threshold -- the action's `fLookAtThreshold` is set to -2 (passes) or +2 (fails), so the script itself
+  shows or holds back the prompt; where they agree it has its own value. Several the head faces at once: the script
+  ranks by its camera's dot, so all but the heaviest by the head's dot (the script's formula; `IsUsableBy` asked) are
+  set to fail. The action's own threshold is put back when the two agree, the player leaves it, the switch goes off,
+  there is no pawn, or the view is not the head's (a cutscene, the cinema screen; `view::HeadViewNow`); an object is
+  checked alive (its class and name) before it is written. Nothing is hooked; no other use of the game's camera changes.
+- **A player who has not turned gets the game's own answer** (the head's line and the camera's are then the same but
+  for where the head is in the room): measured, the two dots equal at pitch 0, -60 and +60, no threshold held.
+- **Proven [S]** (work/research/tests/uselook1.ps1, logs/uselook-b-MOHAVR.log; a dropped gun's action given bLookAt
+  and a threshold of 0.4 for the test -- `mohavr use look 1 0.4` -- since the save's level has no charge at hand):
+  - The report, `body`: the soldier turned 120 deg away (`mohavr use turn 120`), the head turned back onto the thing:
+    the camera -0.06 fails, bDirty 1, no prompt (bDisplayed 0).
+  - The same, `head`: threshold -2, bDirty 0, bDisplayed 1. The head turned away with the soldier: its own threshold
+    again, bDirty 1.
+  - The soldier on it and the head turned 60 / 120 / 180 deg away: threshold +2, bDirty 1, no prompt.
+  - Two at once (a second gun 90 deg round, thresholds 0.2, the soldier facing the second): `body` shows the second;
+    `head` shows the one the head is nearer (the other +2), and swaps as the head turns between them.
+  - `body` again and `mohavr use look 0`: every threshold and bLookAt as it was.
+- **Not covered** (the same heading, other tests; found in the script, none measured):
+  - `MOHALadderCSA`: its own test on the pawn's rotation and the controller's pitch.
+  - Kismet "Used" triggers (`PlayerController.GetTriggerUseList`): the camera's front half (dot >= 0), so only a
+    turn past 90 deg; whether the levels have any is not known.
+  - `FindMountedGunToUse` ranks nests by the pawn's rotation (it does not refuse).
+  - Native readers of these fields, if any (both classes are native).
+- **Not proven:** on a real charge or switch (the test's action is a weapon's with bLookAt set by hand) [H]; whether a
+  checkpoint written while a threshold is the mod's keeps it (the value is put back as soon as the player leaves or the
+  two agree; a kept -2 / +2 would be corrected by the mod on the next visit, and without the mod a +2 would hide that
+  prompt).
+- **The wider fix not taken:** the soldier's heading following the head (every one of the above at once) changes
+  where "body" things point -- the stick's move direction in `body` mode, the arms' torso (D93/D98), the stance locks
+  (D111-D115) -- and is the player's call.
+- **Test notes:** `mohavr use [list]` logs each listed action (its thresholds, the camera's dot and the head's, bDirty,
+  bDisplayed); `mohavr use head | body | ini` switches the test at run time; `mohavr use look 1 [thr]` / `look 0`;
+  `mohavr use turn <deg>` turns the soldier as a snap turn does. The simulator's yaw +Y turns the head -Y in the world.
+  One launch of this test sat in the game's intro movie for 150 s (the harness's skip keys did not reach it; the mod had
+  started normally); the rerun passed. A first version also passed a thing the head faced on the ground whatever its
+  pitch; dropped once the camera's pitch was seen to be the head's already (logs/uselook-a-MOHAVR.log).

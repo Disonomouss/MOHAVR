@@ -18,6 +18,11 @@ address-space budget for D3D9On12.
 The build check knows both; on the EA copy the IAT hooks wait for the game's entry point. Harness cycles pass on it
 (`tools/gamedir.txt` now points at it: Steam's copy is uninstalled from this PC). The setup program finds, installs
 into and uninstalls from the EA copy. Open: a headset session on the EA copy [H].
+**A use prompt follows the head** (2026-11-29, D117), after players who turn round for real had to turn the soldier with
+the stick before a prompt in front of them would show: the game's "look at it" test (a charge's spot, a level's use spot)
+takes its direction from the soldier's heading. `[Controls] UseDirection=head` gives it the head's; a player who hasn't
+turned gets the game's own answer. Not released. Open: a real charge in the headset [H]; ladders and Kismet "Used"
+triggers have their own tests on the same heading (not covered).
 **The two-handed aim comes in with distance** (2026-11-28, D116), after a player's clip of the gun snapping to "a default
 position" with both hands on it: within 12 cm of the gun hand the off hand was dropped at once and the gun took the gun
 hand's own pose (a 10-13 cm jump of the drawn hands in one frame; there since the foregrip was written). Now blended

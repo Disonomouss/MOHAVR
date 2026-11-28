@@ -2493,6 +2493,17 @@ keeping the grip held.
 4. For the player who reported it: is the snap gone? If not, please send MOHAVR-host.log (it now records how far apart
    the hands were in each two-handed hold) and say which guns.
 
+### Use prompts after a real turn (D117)
+**Changed:** a "use" prompt (planting a charge, a switch) now shows when you face the thing yourself, however your
+soldier is turned. Before, after turning round for real, you had to turn with the stick too.
+
+**How to try it:** at a charge's spot, turn your body (not the stick) a half turn away and back.
+
+**Questions:**
+1. Facing the spot after a real turn: does the prompt show, and does the use button work? (yes/no)
+2. Turned away from it for real: is the prompt gone? (yes/no)
+3. Is there any other thing you still have to turn the stick for (a ladder, a door, a mounted gun)? Which?
+
 ## Template
 
 ### Round N: YYYY-MM-DD, <milestone>

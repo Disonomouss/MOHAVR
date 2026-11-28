@@ -94,6 +94,10 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   the grip (`raw=1 press=lgrip dur=24`) and moves the hand by keyframes against the pinned point; the host logs "hands:
   two-handed for ... s" when the hold ends; `python tools/wrist_trace.py <armik lines>` gives the drawn wrists' largest
   step in a frame (the trace's "hand in ctrl" cannot show a two-handed turn: that frame turns with the gun).
+- Use prompt tests (D117): `work/research/tests/uselook1.ps1`; `mohavr use [list]` logs each action the player is at (its
+  look threshold, the game camera's dot and the head's, bDirty, bDisplayed), `mohavr use head|body|ini` switches the test,
+  `mohavr use look 1 [thr]` gives the listed actions bLookAt (`look 0` takes it back: a dropped gun's has none),
+  `mohavr use turn <deg>` turns the soldier as a snap turn does. `sim_pose.py --yaw Y` turns the head -Y in the world.
 - Scope tests (SCOPE-DESIGN 3): the simulator reports both eyes at the head's centre, so a test puts the eyepiece before the
   head's centre (`work/research/tests/scope3.ps1 -Gun -Key -Ex -Ey -Ez -Pitch -Zoom`); the host logs "scope: looking
   through" and "the lens shown"; `Debug.ScopeView=1` renders the scope view always (from the right eye).
