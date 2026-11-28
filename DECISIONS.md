@@ -2147,6 +2147,14 @@ hud, then hold X."
   - Native readers of these fields, if any (both classes are native).
   - An action without bLookAt (a dropped gun, a crate) listed beside a look-at one is still ranked by the game camera's
     dot: after a real turn it can outrank the charge the head faces, and a threshold cannot hold it back.
+- **The player, 2026-11-29:** "Planting charges was the item users mentioned with the facing issues."
+- **Proven on a real charge [S]** (work/research/tests/charge1.ps1, background mode; logs/charge-c4-MOHAVR.log). The
+  save's four AA guns (`MOHAFlakwirling20mm`) are blown up and their spots gone, so one is given its spot again by its own
+  `PostBeginPlay` (`mohavr use respawn 0`) and the player stood at it (`mohavr use find`, `goto`): a
+  `MOHADemoChargeCSA` with bLookAt 1, threshold 0.70, cylinder 125. The soldier on it: the camera 0.98, the prompt
+  shown. `body`, the soldier turned 150 deg away and the head on the charge: the camera -0.85, bDirty 1, no prompt.
+  `head`: threshold -2, bDirty 0, bDisplayed 1; the captured frame has the charge's red outline dead ahead.
+- **The plant's turn: measured, and taken out of the view by D119.** What follows was the reading before it.
 - **A comfort matter for the player to decide** (read in the script, not measured): planting a charge turns the soldier
   to the charge's own yaw (`UpdateViewModelRotation`: the controller's rotation eased from where it was to
   `DemoChargeCSA.Rotation.Yaw` over DemoPlaceTime, 0.9 x the gun's put-down time), and the VR view's heading is the
@@ -2233,3 +2241,38 @@ hud, then hold X."
   line's time, not the Esc probe's round trip.
 - **A mistake on the way:** the first `uselook1.ps1 -Background` run went in the foreground -- the edit that gave the
   script the option had failed, and the run was sent with it, not after it.
+
+### D119. Planting a charge no longer turns the view -- Decided 2026-11-29
+- **Why:** D117 lets a player who has turned round for real start a plant with the soldier facing any way, and the game
+  turns the soldier to the charge as a plant starts. Measured on a real charge (logs/charge-c5-MOHAVR.log; the soldier
+  150 deg off, the head on the charge, the use button held): the controller's yaw went 4.7 -> -145.3 deg in 0.32 s
+  (`PlayerPlacingDemoCharge`: `SetRotation(LerpRot(MountStartingRot, the charge's yaw))` over DemoPlaceTime) and the
+  view with it -- the head's heading in the world from -145.3 (on the charge) to 64.7: the world spun 150 deg in a third
+  of a second and the player was left looking away from the charge for the rest of the plant. D117's own test then
+  held the prompt back ("the head faces away"). A player who has not turned gets the same yank, up to the 45 deg the
+  look test allows.
+- **What:** `[Comfort] PlantTurn=0` (shipped; 1 = the game's turn). While the controller is in `PlayerPlacingDemoCharge`
+  the view's heading is the one the plant began with (`MountStartingRot.Yaw`, the script's own record), whatever the
+  game's camera does (`uselook::HeldYaw`, read in the view hook: it sets the heading the eyes, the hands and the aim are
+  mapped with). The game is left to turn the soldier -- its plant animation and the charge are placed for a soldier
+  facing the charge, which is where the player is looking. When the state ends the controller's yaw is written back to
+  that heading, and the view is held two more Draws (the frame whose camera still has the charge's yaw). Independent
+  of `UseDirection`.
+- **Proven [S]** (charge1.ps1 -Plant, background mode, the shipped defaults; logs/charge-d1-MOHAVR.log):
+  - "a plant begins -- the view keeps the soldier's heading (4.7 deg)"; the controller eased to -145.3 in 0.27 s while
+    the view's game yaw stayed 4.7 and the head's heading in the world -145.3, every Draw; the Comp B in hand; 3 s
+    later "the plant over -- the soldier's heading put back (the game had turned him -150.0 deg)", the Garand back in
+    hand, the spot used up, the head tracked. The mid-plant frame (logs/shots/011606-plant-mid-h1.png) has the charge's
+    outline ahead.
+  - The same with the soldier 60 deg off (logs/charge-d2-MOHAVR.log): held, put back (-60.0).
+- **Not proven:**
+  - How the plant looks and feels in the headset: the arms, the charge in the hand, the crouch the plant brings [H].
+  - A plant let go early: the use button released after 1 s still planted in the test (the pad's release is not what
+    cancels, or nothing does); the code that ends the hold is the same either way.
+  - A snap turn during a plant goes to the controller's yaw the game is easing, and is lost when the heading is put
+    back.
+  - A plant begun on a real, undestroyed gun in its own mission (the test's spot is a respawned one on a blown-up gun).
+- **Test notes:** `mohavr use find` lists every action in the loaded levels and the artillery pieces (UWorld's levels
+  and each level's actors found by what the arrays hold: a level's first actor is its WorldInfo); `mohavr use respawn <gun>`;
+  `mohavr use goto <n> [back] [turn]`; `mohavr use plant` records the controller's state and yaw for 60 s; `mohavr use
+  hold 0|1|ini`. The charge the test plants goes off 4 s later beside the player ("the game's screen tint runs").

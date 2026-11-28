@@ -1588,6 +1588,14 @@ void OnViewPoint(SafetyHookContext& ctx) {
             g_viewIsPlayers = diff >= -lim && diff <= lim;
             g_ctrlYaw = cyaw;
             g_camYawDev = diff;
+            // D119: while a charge is planted the game turns the soldier to it (150 deg in 0.3 s, measured) and its camera
+            // with him: the view keeps the heading he had.
+            int held = 0;
+            if (uselook::HeldYaw(held)) {
+                g_viewIsPlayers = true;
+                g_ctrlYaw = held;
+                g_camYawDev = static_cast<std::int16_t>(static_cast<std::uint16_t>((held - rot[1]) & 0xFFFF));
+            }
             // Aim.HeadPitch: the controller's pitch follows the head. The view takes its pitch from the head
             // anyway, but the gun model and the shot direction follow the controller rotation (ENGINE-NOTES
             // 5o); left alone, stray mouse movement (tab-out, dragging the window) tilted the gun up in front
@@ -1703,7 +1711,9 @@ void OnViewPoint(SafetyHookContext& ctx) {
     // eyes take the controller's (the body's) heading -- the game camera's less its turn from the controller (eye 0's; a
     // snap turn this frame reaches the view next frame, as before).
     const bool steady = g_cfg.steadyHeading && g_viewIsPlayers && !mounted::Manned();
-    const float gameYaw = (g_viewIsPlayers && mounted::HandsNow()) ? UnrToRad(g_ctrlYaw)
+    int heldYaw = 0;
+    const float gameYaw = uselook::HeldYaw(heldYaw)                ? UnrToRad(heldYaw)  // D119
+                          : (g_viewIsPlayers && mounted::HandsNow()) ? UnrToRad(g_ctrlYaw)
                           : steady                                 ? UnrToRad(rot[1] + g_camYawDev)
                                                                    : UnrToRad(rot[1]);
     if (g_thisEye == 0 && g_viewIsPlayers) {

@@ -28,6 +28,11 @@ using namespace script;
 namespace {
 
 bool g_head = false;  // [Controls] UseDirection=head
+bool g_plantTurn = true;  // [Comfort] PlantTurn: 1 = the game turns the soldier to the charge as a plant starts (the view with him)
+// D119: the heading the view keeps through a plant (the controller's yaw as the plant began), and the Draws it is kept
+// for after the plant ends (the frame whose camera still has the charge's yaw).
+bool g_holding = false;
+int  g_holdYaw = 0, g_holdTail = 0, g_holdTest = 0;  // g_holdTest ("mohavr use hold 0|1|ini"): 1 on, 2 off, 0 the ini's
 int  g_test = 0;      // "mohavr use head|body|ini": 1 head, 2 body, 0 the ini's
 constexpr float kPass = -2.0f, kFail = 2.0f;  // a threshold no dot is under / every dot is under
 constexpr float kMargin = 0.03f;              // the game's own dot this near its threshold: the head's answer is written too
@@ -91,14 +96,15 @@ bool GameView(std::uintptr_t ctrl, float (&loc)[3], float (&dir)[3]) {
 std::vector<Row> Rows(std::uintptr_t pawn, std::uintptr_t ctrl, bool& haveHead, bool& haveGame, bool all) {
     std::vector<Row> out;
     haveHead = haveGame = false;
+    float head[3], fwd[3], yaw = 0.0f, upm = 100.0f;
+    haveHead = view::HeadViewNow() && view::HeadInWorld(head, yaw, upm) && view::HeadForwardInWorld(fwd);
     const int lo = ctrl ? names::PropertyOffset(ctrl, "csaList") : -1;
     if (lo < 0) return out;
     const std::uintptr_t data = names::ReadPointer(ctrl + lo);
     const int num = static_cast<int>(names::ReadPointer(ctrl + lo + 4));
     if (!data || num <= 0) return out;
-    float at[3], head[3], fwd[3], yaw = 0.0f, upm = 100.0f, cam[3] = {}, camDir[3] = {};
+    float at[3], cam[3] = {}, camDir[3] = {};
     names::ReadVector(pawn + addr::kActorLocation, at);
-    haveHead = view::HeadViewNow() && view::HeadInWorld(head, yaw, upm) && view::HeadForwardInWorld(fwd);
     const float reach = Float(ctrl, "InteractDistance", 0.0f);
     bool asked = false;
     for (int i = 0; i < num && i < 32; ++i) {
@@ -241,18 +247,123 @@ void Apply(std::vector<Row>& rows, std::uintptr_t ctrl) {
 
 bool On() { return g_test == 1 || (g_test == 0 && g_head); }
 
+// --- Tests: the level's actions, wherever they are ("mohavr use find") ---------------------------------------------
+// UWorld (addr::kGWorld) holds its levels in an array, and each ULevel its actors in one whose first entry is that
+// level's WorldInfo. Neither offset is pinned: both are found by what they hold (every read guarded).
+bool ArrayAt(std::uintptr_t at, std::uintptr_t& data, int& num) {
+    data = ReadU32(at);
+    num = static_cast<int>(ReadU32(at + 4));
+    const int max = static_cast<int>(ReadU32(at + 8));
+    return data > 0x10000 && num > 0 && num <= 200000 && max >= num && max <= 400000 && ReadU32(data) > 0x10000;
+}
+
+bool LevelActors(std::uintptr_t level, std::uintptr_t& data, int& num) {
+    for (std::uintptr_t off = 0x28; off < 0x200; off += 4)
+        if (ArrayAt(level + off, data, num) && names::ClassName(ReadU32(data)) == "WorldInfo") return true;
+    return false;
+}
+
+std::vector<std::uintptr_t> Levels() {
+    std::vector<std::uintptr_t> out;
+    const std::uintptr_t world = ReadU32(addr::kGWorld);
+    if (!world) return out;
+    for (std::uintptr_t off = 0x28; off < 0x300 && out.empty(); off += 4) {
+        std::uintptr_t data = 0;
+        int num = 0;
+        if (!ArrayAt(world + off, data, num) || num > 64) continue;
+        bool all = true;
+        for (int i = 0; i < num && all; ++i) all = names::ClassName(ReadU32(data + 4u * static_cast<std::uintptr_t>(i))) == "Level";
+        if (!all) continue;
+        for (int i = 0; i < num; ++i) out.push_back(ReadU32(data + 4u * static_cast<std::uintptr_t>(i)));
+    }
+    return out;
+}
+
+std::vector<std::uintptr_t> g_found;  // "mohavr use find"'s actions, nearest first
+std::vector<std::uintptr_t> g_guns;   // and its artillery pieces, in the order found
+
+// --- Tests: what a plant does to the soldier's heading ("mohavr use plant") ----------------------------------------
+DWORD g_plantUntil = 0;
+int   g_plantLines = 0;
+
+void RecordPlant(std::uintptr_t ctrl) {
+    if (!g_plantUntil) return;
+    if (static_cast<LONG>(GetTickCount() - g_plantUntil) >= 0) {
+        g_plantUntil = 0;
+        MLOG("uselook: plant -- the recorder ended (%d lines)", g_plantLines);
+        return;
+    }
+    static std::string lastState;
+    static int lastYaw = 0x7FFFFFFF;
+    const std::string state = names::StateName(ctrl);
+    const int yaw = reinterpret_cast<const int*>(ctrl + addr::kActorRotation)[1] & 0xFFFF;
+    const bool planting = state == "PlayerPlacingDemoCharge";
+    if (state == lastState && (!planting || yaw == lastYaw)) return;
+    if (g_plantLines++ > 600) return;
+    float fwd[3] = {}, cl[3] = {}, cp = 0.0f, cy = 0.0f;
+    const bool head = view::HeadViewNow() && view::HeadForwardInWorld(fwd);
+    view::GameCamera(cl, cp, cy);
+    MLOG("uselook: plant -- state %s; the controller's yaw %.1f deg; the view's game yaw %.1f; the head's yaw in the world %.1f%s",
+         state.c_str(), static_cast<float>(static_cast<std::int16_t>(yaw)) * 360.0f / 65536.0f, cy * 57.2958f,
+         std::atan2(fwd[1], fwd[0]) * 57.2958f, head ? "" : " (not the view's)");
+    lastState = state;
+    lastYaw = yaw;
+}
+
 }  // namespace
 
-void Configure(bool head) {
+void Configure(bool head, bool plantTurn) {
     g_head = head;
-    MLOG("uselook: a use prompt's look test takes %s ([Controls] UseDirection)",
-         head ? "the head's direction" : "the game's camera (the soldier's heading)");
+    g_plantTurn = plantTurn;
+    MLOG("uselook: a use prompt's look test takes %s ([Controls] UseDirection); planting a charge %s ([Comfort] PlantTurn)",
+         head ? "the head's direction" : "the game's camera (the soldier's heading)",
+         plantTurn ? "turns the soldier, and the view with him, to the charge (the game's)" : "leaves the view where it is");
+}
+
+bool HeldYaw(int& yaw) {
+    if (!g_holding && g_holdTail <= 0) return false;
+    yaw = g_holdYaw;
+    return true;
+}
+
+// D119: a plant's turn of the soldier kept out of the view. Per Draw, before the views.
+static void HoldPlantTurn(std::uintptr_t ctrl) {
+    const bool want = g_holdTest == 1 || (g_holdTest == 0 && !g_plantTurn);
+    if (g_holdTail > 0) --g_holdTail;
+    const bool planting = want && ctrl && names::StateName(ctrl) == "PlayerPlacingDemoCharge";
+    static int logged = 0;
+    if (planting && !g_holding) {
+        // MountStartingRot: the controller's rotation as the state began (PlayerPlacingDemoCharge.BeginState), which the
+        // script eases to the charge's yaw from.
+        const int o = names::PropertyOffset(ctrl, "MountStartingRot");
+        if (o < 0) return;
+        g_holdYaw = reinterpret_cast<const int*>(ctrl + o)[1];
+        g_holding = true;
+        g_holdTail = 0;
+        if (logged++ < 20)
+            MLOG("uselook: a plant begins -- the view keeps the soldier's heading (%.1f deg) while the game turns him to the "
+                 "charge ([Comfort] PlantTurn=0)", static_cast<float>(static_cast<std::int16_t>(g_holdYaw & 0xFFFF)) * 360.0f / 65536.0f);
+    } else if (!planting && g_holding) {
+        // The plant over (done or let go): his heading back, and the view held for the frame whose camera is still turned.
+        g_holding = false;
+        g_holdTail = 2;
+        if (ctrl) {
+            int* rot = reinterpret_cast<int*>(ctrl + addr::kActorRotation);
+            const float turned = static_cast<float>(static_cast<std::int16_t>((rot[1] - g_holdYaw) & 0xFFFF)) * 360.0f / 65536.0f;
+            rot[1] = g_holdYaw;
+            if (logged++ < 20) MLOG("uselook: the plant over -- the soldier's heading put back (the game had turned him %+.1f deg)", turned);
+        }
+    }
 }
 
 void OnDraw() {
-    if (!On() && g_held.empty()) return;
+    const bool holdWanted = g_holdTest == 1 || (g_holdTest == 0 && !g_plantTurn);
+    if (!On() && g_held.empty() && !g_plantUntil && !holdWanted && !g_holding && g_holdTail <= 0) return;
     const std::uintptr_t pawn = aim::LocalPlayerPawn();
     const std::uintptr_t ctrl = pawn ? Obj(pawn, "Controller") : 0;
+    if (holdWanted || g_holding || g_holdTail > 0) HoldPlantTurn(ctrl);
+    if (ctrl) RecordPlant(ctrl);
+    if (!On() && g_held.empty()) return;
     if (!On() || !pawn || !ctrl) {
         Restore(!On() ? "off" : "no pawn");
         return;
@@ -322,6 +433,164 @@ bool TestCommand(const wchar_t* line) {
         rot[1] += static_cast<int>(deg * 65536.0f / 360.0f);
         MLOG("uselook: test -- the soldier turned %+.0f deg (the controller's yaw now %d)", deg, rot[1] & 0xFFFF);
         return true;
+    }
+    if (!std::wcsncmp(line, L"mohavr use hold ", 16)) {
+        g_holdTest = line[16] == L'1' ? 1 : line[16] == L'0' ? 2 : 0;
+        MLOG("uselook: test -- a plant's turn is now %s", (g_holdTest == 1 || (g_holdTest == 0 && !g_plantTurn)) ? "kept out of the view" : "the game's");
+        return true;
+    }
+    if (!std::wcscmp(line, L"mohavr use plant")) {
+        g_plantUntil = (GetTickCount() + 60000) | 1u;
+        g_plantLines = 0;
+        MLOG("uselook: test -- recording the controller's state and yaw for 60 s (each change while planting)");
+        return true;
+    }
+    if (!std::wcscmp(line, L"mohavr use find")) {
+        // Every action in the loaded levels, nearest first; "mohavr use goto <n>" then stands the player at one.
+        float at[3];
+        names::ReadVector(pawn + addr::kActorLocation, at);
+        struct Hit {
+            std::uintptr_t a;
+            float          d;
+        };
+        std::vector<Hit> hits;
+        const std::vector<std::uintptr_t> levels = Levels();
+        int actors = 0, chargeish = 0, guns = 0;
+        std::string kinds, where;
+        g_guns.clear();
+        for (std::uintptr_t level : levels) {
+            std::uintptr_t data = 0;
+            int num = 0;
+            if (!LevelActors(level, data, num)) continue;
+            actors += num;
+            if (where.size() < 600) where += " " + names::Name(names::Outer(level)) + "(" + std::to_string(num) + ")";
+            for (int i = 0; i < num; ++i) {
+                const std::uintptr_t a = ReadU32(data + 4u * static_cast<std::uintptr_t>(i));
+                if (!a) continue;
+                const bool csa = names::IsA(a, "MOHACSA");
+                if (!csa && names::IsA(a, "MOHAHeavyArtilleryWeapon")) {
+                    ++guns;
+                    g_guns.push_back(a);
+                    const int so = names::PropertyOffset(a, "DemoChargeSocket");
+                    float gl[3];
+                    names::ReadVector(a + addr::kActorLocation, gl);
+                    const std::uintptr_t spot = Obj(a, "DemoChargeCSA");
+                    const bool live = spot && names::IsA(spot, "MOHACSA") && !Bit(spot, "bDeleteMe");
+                    if (guns <= 12)
+                        MLOG("uselook: test --   gun %s (%s) at %.0f %.0f %.0f, state %s, Health %.0f, bEnabled %d: DemoChargeSocket "
+                             "%s, its charge spot %s (%s%s)", names::Name(a).c_str(), names::ClassName(a).c_str(), gl[0], gl[1], gl[2],
+                             names::StateName(a).c_str(), Float(a, "Health", -1.0f), Bit(a, "bEnabled") ? 1 : 0,
+                             so >= 0 ? names::NameAt(a + so).c_str() : "?", names::Name(spot).c_str(),
+                             !spot ? "none" : live ? "alive" : "gone", live ? (Bit(spot, "bEnabled") ? ", enabled" : ", disabled") : "");
+                    if (live) {  // (a spawned, attached spot is not always in its level's list)
+                        bool have = false;
+                        for (const Hit& h : hits) have = have || h.a == spot;
+                        float sl[3];
+                        names::ReadVector(spot + addr::kActorLocation, sl);
+                        const float sd[3] = {sl[0] - at[0], sl[1] - at[1], sl[2] - at[2]};
+                        if (!have) hits.push_back({spot, Len(sd)});
+                    }
+                }
+                if (!csa) {
+                    const std::string c = names::ClassName(a);
+                    if (c.find("Demo") != std::string::npos || c.find("Charge") != std::string::npos) {
+                        ++chargeish;
+                        if (kinds.find(c) == std::string::npos && kinds.size() < 300) kinds += " " + c;
+                    }
+                    continue;
+                }
+                float loc[3];
+                names::ReadVector(a + addr::kActorLocation, loc);
+                const float d[3] = {loc[0] - at[0], loc[1] - at[1], loc[2] - at[2]};
+                hits.push_back({a, Len(d)});
+            }
+        }
+        for (size_t i = 1; i < hits.size(); ++i)
+            for (size_t k = i; k > 0 && hits[k].d < hits[k - 1].d; --k) std::swap(hits[k], hits[k - 1]);
+        g_found.clear();
+        MLOG("uselook: test -- %zu level(s), %d actors, %zu action(s), %d artillery piece(s); %d other actor(s) named Demo / "
+             "Charge:%s", levels.size(), actors, hits.size(), guns, chargeish, kinds.empty() ? " none" : kinds.c_str());
+        MLOG("uselook: test -- the levels:%s", where.c_str());
+        for (size_t i = 0; i < hits.size() && i < 40; ++i) {
+            const std::uintptr_t a = hits[i].a;
+            float loc[3];
+            names::ReadVector(a + addr::kActorLocation, loc);
+            const float* thr = Threshold(a);
+            g_found.push_back(a);
+            MLOG("uselook: test --   find #%zu %s (%s): %.1f m away at %.0f %.0f %.0f, yaw %.0f deg; bLookAt %d threshold %.2f, "
+                 "enabled %d, cylinder %.0f", i, names::Name(a).c_str(), names::ClassName(a).c_str(), hits[i].d / 100.0f, loc[0],
+                 loc[1], loc[2],
+                 static_cast<float>(static_cast<std::int16_t>(reinterpret_cast<const int*>(a + addr::kActorRotation)[1] & 0xFFFF)) *
+                     360.0f / 65536.0f,
+                 Bit(a, "bLookAt") ? 1 : 0, thr ? *thr : 0.0f, Bit(a, "bEnabled") ? 1 : 0,
+                 Float(Obj(a, "CylinderComponent"), "CollisionRadius", 0.0f));
+        }
+        return true;
+    }
+    {
+        int gi = 0;
+        if (swscanf_s(line, L"mohavr use respawn %d", &gi) == 1) {
+            // Test only: a blown-up gun given a charge spot again, by its own PostBeginPlay (which spawns one on its socket
+            // when it has none), then enabled. The save is restored after a test; nothing of this is kept.
+            if (gi < 0 || gi >= static_cast<int>(g_guns.size()) || !names::IsA(g_guns[static_cast<size_t>(gi)], "MOHAHeavyArtilleryWeapon")) {
+                MLOG("uselook: test -- no gun #%d (\"mohavr use find\" first; %zu found)", gi, g_guns.size());
+                return true;
+            }
+            const std::uintptr_t gun = g_guns[static_cast<size_t>(gi)];
+            const std::uintptr_t old = Obj(gun, "DemoChargeCSA");
+            if (old && names::IsA(old, "MOHACSA") && !Bit(old, "bDeleteMe")) {
+                MLOG("uselook: test -- %s still has its charge spot %s", names::Name(gun).c_str(), names::Name(old).c_str());
+            } else {
+                SetObj(gun, "DemoChargeCSA", 0);
+                Call pbp(gun, "PostBeginPlay");
+                const bool ran = pbp.ok && pbp.Run();
+                MLOG("uselook: test -- %s.PostBeginPlay %s", names::Name(gun).c_str(), ran ? "ran" : "FAILED");
+            }
+            const std::uintptr_t spot = Obj(gun, "DemoChargeCSA");
+            if (!spot || !names::IsA(spot, "MOHACSA")) {
+                MLOG("uselook: test -- no charge spot came of it");
+                return true;
+            }
+            Call en(spot, "SetEnabled");
+            const std::uint32_t yes = 1;
+            const bool ran = en.ok && en.Set("CSAEnabled", &yes, sizeof(yes)) && en.Run();
+            float sl[3];
+            names::ReadVector(spot + addr::kActorLocation, sl);
+            const float* thr = Threshold(spot);
+            MLOG("uselook: test -- %s's charge spot %s at %.0f %.0f %.0f, yaw %.0f deg: SetEnabled(true) %s; bLookAt %d threshold "
+                 "%.2f, cylinder %.0f", names::Name(gun).c_str(), names::Name(spot).c_str(), sl[0], sl[1], sl[2],
+                 static_cast<float>(static_cast<std::int16_t>(reinterpret_cast<const int*>(spot + addr::kActorRotation)[1] & 0xFFFF)) *
+                     360.0f / 65536.0f,
+                 ran ? "ran" : "FAILED", Bit(spot, "bLookAt") ? 1 : 0, thr ? *thr : 0.0f,
+                 Float(Obj(spot, "CylinderComponent"), "CollisionRadius", 0.0f));
+            return true;
+        }
+    }
+    {
+        int idx = 0;
+        float back = 60.0f, turn = 0.0f;
+        if (swscanf_s(line, L"mohavr use goto %d %f %f", &idx, &back, &turn) >= 1) {
+            // The player stood `back` units before the action along the way it faces, his own yaw that way plus `turn`.
+            if (idx < 0 || idx >= static_cast<int>(g_found.size()) || !names::IsA(g_found[static_cast<size_t>(idx)], "MOHACSA")) {
+                MLOG("uselook: test -- no action #%d (\"mohavr use find\" first; %zu found)", idx, g_found.size());
+                return true;
+            }
+            const std::uintptr_t a = g_found[static_cast<size_t>(idx)];
+            float loc[3];
+            names::ReadVector(a + addr::kActorLocation, loc);
+            const int ayaw = reinterpret_cast<const int*>(a + addr::kActorRotation)[1];
+            const float y = static_cast<float>(ayaw & 0xFFFF) * (3.14159265f / 32768.0f);
+            float spot[3] = {loc[0] - back * std::cos(y), loc[1] - back * std::sin(y), loc[2]};
+            const int rot[3] = {0, ayaw + static_cast<int>(turn * 65536.0f / 360.0f), 0};
+            Call mv(pawn, "ClientSetLocation");
+            const bool ran = mv.ok && mv.Set("NewLocation", spot, sizeof(spot)) && mv.Set("NewRotation", rot, sizeof(rot)) && mv.Run();
+            float to[3];
+            names::ReadVector(pawn + addr::kActorLocation, to);
+            MLOG("uselook: test -- to action #%d %s: asked %.0f %.0f %.0f (%.0f before it), now at %.0f %.0f %.0f; the soldier's "
+                 "yaw its own %+.0f deg (ClientSetLocation %s)", idx, names::Name(a).c_str(), spot[0], spot[1], spot[2], back, to[0],
+                 to[1], to[2], turn, ran ? "ran" : "FAILED");
+            return true;
+        }
     }
     bool haveHead = false, haveGame = false;
     const std::vector<Row> rows = Rows(pawn, ctrl, haveHead, haveGame, true);

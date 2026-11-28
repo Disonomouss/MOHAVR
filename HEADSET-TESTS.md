@@ -2503,10 +2503,11 @@ soldier is turned. Before, after turning round for real, you had to turn with th
 1. Facing the spot after a real turn: does the prompt show, and does the use button work? (yes/no)
 2. Turned away from it for real: is the prompt gone? (yes/no)
 3. Is there any other thing you still have to turn the stick for (a ladder, a door, a mounted gun)? Which?
-4. Planting a charge after a real turn: the game turns your soldier to face the charge as the plant starts, so the world
-   may swing round you (up to a half turn, in under a second). Is that acceptable, or should the prompt wait for the
-   stick again (`[Controls] UseDirection=body`)?
-5. With a gun or a crate lying next to a charge: does the prompt offer the one you face?
+4. Planting a charge (D119): the world should stay still as the plant starts and ends, however you were turned (the
+   game used to spin you to face the charge). Does it? (yes/no)
+5. During the plant: do your hands and the charge look right? Is the dip of the view (the game crouches to plant) all
+   right?
+6. With a gun or a crate lying next to a charge: does the prompt offer the one you face?
 
 ## Template
 

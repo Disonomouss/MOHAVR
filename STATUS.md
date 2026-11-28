@@ -23,10 +23,15 @@ needs no foreground, keyboard or mouse (the game is told it has the focus and ca
 driven by the virtual pad; `tools/focus.py watch` proves it: a cycle and D117's whole test with the game's processes never
 in the foreground). Focus, cursor and pause tests and the release check stay in the foreground mode. Open: with nobody
 at the PC; Steam's copy.
+**Planting a charge no longer turns the view** (2026-11-29, D119): the game turns the soldier to the charge as a plant
+starts -- measured 150 deg in 0.32 s for a player who had turned round for real, the world with him. `[Comfort]
+PlantTurn=0` keeps the view's heading through the plant and puts the soldier's back after. Proven on a real charge spot in
+the simulator; not released. Open: how the plant looks in the headset [H].
 **A use prompt follows the head** (2026-11-29, D117), after players who turn round for real had to turn the soldier with
 the stick before a prompt in front of them would show: the game's "look at it" test (a charge's spot, a level's use spot)
 takes its direction from the soldier's heading. `[Controls] UseDirection=head` gives it the head's; a player who hasn't
-turned gets the game's own answer. Not released. Open: a real charge in the headset [H]; ladders and Kismet "Used"
+turned gets the game's own answer. The player: charges were the item their players hit; proven on a real charge spot
+(`MOHADemoChargeCSA`) in the simulator. Not released. Open: a real charge in the headset [H]; ladders and Kismet "Used"
 triggers have their own tests on the same heading (not covered).
 **The two-handed aim comes in with distance** (2026-11-28, D116), after a player's clip of the gun snapping to "a default
 position" with both hands on it: within 12 cm of the gun hand the off hand was dropped at once and the gun took the gun
