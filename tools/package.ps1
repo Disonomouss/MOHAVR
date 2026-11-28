@@ -23,6 +23,7 @@ if (-not $NoBuild) {
 $ver = if ((Get-Content (Join-Path $root 'src\mohavr\dllmain.cpp') -Raw) -match '#define MOHAVR_VERSION "([^"]+)"') { $Matches[1] } else { throw 'MOHAVR_VERSION not found' }
 $ini = Get-Content (Join-Path $root 'config\MOHAVR.ini') -Raw
 if ($ini -match '(?m)^RuntimeJson=\S') { throw 'config\MOHAVR.ini has a RuntimeJson set -- a player package must use the system runtime' }
+if ($ini -match '(?m)^(GameCommands|Background)=[^0\r\n]') { throw 'config\MOHAVR.ini has a test switch on ([Debug] GameCommands / Background) -- a player package must ship them 0' }
 
 $files = [ordered]@{
     'dinput8.dll'     = 'build\x86\dinput8.dll'

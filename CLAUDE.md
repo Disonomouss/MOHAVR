@@ -129,6 +129,14 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   doesn't override it). **On the EA app's copy** (this PC's, D58) the EA app drops the harness's
   arguments: deploy with `-Set 'Render.ResX=1920','Render.ResY=1080'` instead. The harness clicks through the game's
   launcher (`moha_setup.exe`) itself.
+- **Background mode (D118; the player asked for tests that don't take the PC's focus: use it by default).** Add
+  `'Debug.Background=1'` to the deploy's `-Set` list and every harness action runs behind the player's windows: the game
+  is never activated and cannot move, clip or capture the mouse; `key enter|esc|up|down|left|right|back` plays the
+  virtual pad (A, Start, the D-pad, B); screens come from the mod's capture; gameplay is proven by the mod's log.
+  `python tools/focus.py watch --out LOG --stop FILE` beside a run proves it (exit 1 if the game's processes held the
+  foreground or the cursor was clipped); the test scripts take `-Background`. **Not** for tests of focus, the cursor or
+  the pause, for full screen, or for the release check (it fakes the focus): those run in the foreground, and say so to
+  the player before launching. Send a launch only after the edit it depends on has succeeded, never in the same step.
 - The engine writes no log, so screen state comes from `tools/screen_match.py` checks in
   `tools/harness-ref/` (D9). Add a new screen with
   `python tools/screen_match.py --add NAME shot.png X0 Y0 X1 Y1`, using a static UI area.

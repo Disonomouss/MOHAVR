@@ -81,6 +81,28 @@ inline constexpr std::uint32_t kGameImportDirRva = 0x00CDAB3C;
 inline constexpr std::uintptr_t kIatGetCommandLineW = 0x112C60CC;
 // D103: USER32!GetCursorPos's slot (the same table; the game's UI reads the cursor through it). Used only when it holds it.
 inline constexpr std::uintptr_t kIatGetCursorPos = 0x112C6684;
+// D118 ([Debug] Background, tests): more of USER32's slots in the same table (tools/pe_imports.py on the unwrapped exe,
+// 2026-11-29, with the code that uses each). Each is swapped only when it holds user32's export.
+//   GetFocus: 0x109240FB FWindowsViewport's input poll (pads only while it is the window), 0x1092397E the cursor
+//     update (with GetForegroundWindow at 0x1092397A: captures and clips the mouse when it is the window), 0x10902F18.
+//   GetForegroundWindow: also 0x10923DCF / 0x1092419D (the DirectInput mouse's and keyboard's SetCooperativeLevel(that
+//     window, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE) before each Acquire), 0x10902EEE (the device's full-screen check),
+//     0x10917396 (the editor's CPU throttle), 0x110E79F9.
+//   SetCursorPos 0x10923ABB 0x10923D2C; ClipCursor 0x10923B45 0x10923B6C 0x10923C00 (FWindowsViewport's mouse lock,
+//     its flag at +0x4D4) 0x10922106 0x1092221C 0x109FBC35; SetCapture 0x109220FF 0x10922214 0x109239F0.
+//   ShowWindow 0x10923924; SetWindowPos 0x10923915 0x109FCAC9; SetFocus 0x1092569E 0x109257B7; SetActiveWindow
+//     0x10923369; CreateWindowExW 0x1092372C; CreateWindowExA 0x109237D8.
+inline constexpr std::uintptr_t kIatGetFocus = 0x112C6694;
+inline constexpr std::uintptr_t kIatGetForegroundWindow = 0x112C669C;
+inline constexpr std::uintptr_t kIatSetCursorPos = 0x112C6654;
+inline constexpr std::uintptr_t kIatClipCursor = 0x112C66D8;
+inline constexpr std::uintptr_t kIatSetCapture = 0x112C6648;
+inline constexpr std::uintptr_t kIatShowWindow = 0x112C66C4;
+inline constexpr std::uintptr_t kIatSetWindowPos = 0x112C6658;
+inline constexpr std::uintptr_t kIatSetFocus = 0x112C6680;
+inline constexpr std::uintptr_t kIatSetActiveWindow = 0x112C6634;
+inline constexpr std::uintptr_t kIatCreateWindowExW = 0x112C66D4;
+inline constexpr std::uintptr_t kIatCreateWindowExA = 0x112C6624;
 
 // Object layout (ENGINE-NOTES 5l): ULocalPlayer+0x40 = Actor (the APlayerController);
 // AActor::Rotation (FRotator: Pitch, Yaw, Roll ints) at +0xF4 -- ULevel::MoveActor (FUN_10B62090,

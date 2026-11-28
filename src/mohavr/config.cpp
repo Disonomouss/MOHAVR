@@ -30,6 +30,7 @@ Config LoadConfig(const std::wstring& dir) {
     c.debugViewState = get(L"Debug", L"ViewState", c.debugViewState);
     c.debugEyeFloor  = get(L"Debug", L"EyeFloor", c.debugEyeFloor);
     c.debugGameCommands = get(L"Debug", L"GameCommands", c.debugGameCommands);
+    c.debugBackground = get(L"Debug", L"Background", c.debugBackground);
     c.debugCrashDump = get(L"Debug", L"CrashDump", c.debugCrashDump);
     c.debugCrashDumpTest = get(L"Debug", L"CrashDumpTest", c.debugCrashDumpTest);
     c.debugReserveLow = static_cast<int>(GetPrivateProfileIntW(L"Debug", L"ReserveLow", 0, ini.c_str()));

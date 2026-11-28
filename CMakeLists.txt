@@ -39,6 +39,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         src/mohavr/falltrace.cpp
         src/mohavr/mounted.cpp
         src/mohavr/pickup.cpp
+        src/mohavr/background.cpp
         src/mohavr/uselook.cpp
         src/mohavr/loadout.cpp
         src/mohavr/pouchmag.cpp

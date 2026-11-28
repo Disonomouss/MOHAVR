@@ -420,6 +420,23 @@ eyes, so a real IPD gives it a huge disparity; the proper fix is M7 (the control
 HUD is drawn at screen positions inside each half, so it lands at different places per eye
 ("cross-eyed / edge of view / one eye"): M5, the HUD on its own layer.
 
+## 5j2. The game out of the foreground (D118, measured 2026-11-29)
+
+- It does not pause and does not slow: 90 Draws a second behind other windows; game commands and the mod's capture work.
+- **The mouse:** FWindowsViewport's cursor update (`0x10923960`) asks `GetForegroundWindow()` (or `GetFocus()`) and, when
+  that is its window, hides the cursor, captures it, clips it to the client rectangle (`ClipCursor`; the lock's flag at
+  viewport +0x4D4, set at `0x10923B4B`) and recentres it (`SetCursorPos`). Out of the foreground it lets go: the thread's
+  ShowCursor count rises to 0 -- the mod's menu test (`UiMenuOpen`) then reads "a menu".
+- **The pads:** the input poll (`0x109240FB`) reads them only while `GetFocus()` is the window and (the mouse lock is on
+  or the viewport client's vtable +0x40 says so).
+- **Keyboard and mouse data:** both DirectInput devices get `SetCooperativeLevel(GetForegroundWindow(), 6)` =
+  `DISCL_FOREGROUND | DISCL_NONEXCLUSIVE` before each Acquire (`0x10923DCF` the mouse, `0x1092419D` the keyboard): no
+  data unless the game really is the foreground window.
+- `0x10917396` (the message pump): the thread of the foreground window against the current one, with a sleep when they
+  differ -- behind a global (`0x116D3F9C`) that is the editor's.
+- `0x10902EEE` (the device function): `GetForegroundWindow` / `IsIconic` only when `[0x116CB6E4]` is set (full screen).
+- USER32 slots: `tools/pe_imports.py work/MOHA.exe.unpacked.exe --dll user32`; a site's code: `tools/disasm.py`.
+
 ## 5k. Gamepad input: XInput every frame, pad or no pad (M6, measured 2026-09-25)
 
 - **`WindowsClientInit`** (Ghidra; it holds the only reference to `EnumJoysticksCallback` `0x10922F40`)

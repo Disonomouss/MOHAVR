@@ -6,6 +6,7 @@
 #include <cwchar>
 
 #include "addresses.hpp"
+#include "background.hpp"
 #include "config.hpp"
 #include "log.hpp"
 #include "patch.hpp"
@@ -55,6 +56,9 @@ BOOL WINAPI Hook_GetCursorPos(LPPOINT p) {
             return TRUE;
         }
     }
+    // D118 (tests): behind the user's windows the cursor is theirs -- the game's menus, which follow hover, are told it
+    // rests where no item is.
+    if (p && background::ParkedCursor(p)) return TRUE;
     return g_realGetCursorPos ? g_realGetCursorPos(p) : FALSE;
 }
 
@@ -79,7 +83,7 @@ DWORD g_upAt = 0;  // a test click's button-up
 }  // namespace
 
 bool Install(const Config& cfg) {
-    if (!cfg.pointerMenus) return false;
+    if (!cfg.pointerMenus && !cfg.debugBackground) return false;  // (D118: the parked cursor needs the hook too)
     void* real = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetCursorPos"));
     auto* slot = reinterpret_cast<void**>(addr::kIatGetCursorPos);
     if (!real || !patch::BytesMatch(addr::kIatGetCursorPos, reinterpret_cast<const std::uint8_t*>(&real), sizeof(real))) {

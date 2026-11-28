@@ -23,6 +23,13 @@
     tools/harness.ps1 mem                    # working set / private / virtual (2 GB limit)
     tools/harness.ps1 quit                   # WM_CLOSE (kill after 30 s), then restore user data
     tools/harness.ps1 restore                # restore only (e.g. after a crash)
+
+    BACKGROUND MODE (D118): when the deployed MOHAVR.ini has [Debug] Background=1 (deploy with -Set 'Debug.Background=1'),
+    every action works without the foreground, the keyboard or the mouse: the game's window is never activated
+    (src/mohavr/background.cpp), screens come from the mod's own capture, the menus are driven through the virtual pad
+    (tools/pad_cmd.py: `key enter` -> A, `esc` -> Start, the arrows -> the D-pad), gameplay is proven by the mod's log,
+    and tools/focus.py guard gives the foreground back if the launcher or the simulator's window takes it. Tests of
+    focus, the cursor or the pause, and the release check, stay in the foreground mode: background mode fakes the focus.
 #>
 [CmdletBinding()]
 param(
@@ -180,6 +187,7 @@ function Get-ModCapture([string] $out) {
 function Take-Shot([string] $name = 'shot') {
     $out = Join-Path $Shots ('{0}-{1}.png' -f (Get-Date -Format 'HHmmss'), $name)
     if (Get-ModCapture $out) { return $out }
+    if ($Background) { return $null }   # D118: never the screen, never the foreground (no capture yet: the game is starting)
     & (Join-Path $PSScriptRoot 'capture-window.ps1') -Title 'Medal of Honor Airborne' -Out $out -ClientOnly 6>$null | Out-Null
     # A uniform image means PrintWindow could not read the swapchain (DXGI flip under 9On12):
     # fall back to the on-screen pixels of the client area.
@@ -196,6 +204,7 @@ function Take-Shot([string] $name = 'shot') {
 }
 
 function Get-ScreenState([string] $shot) {
+    if (-not $shot) { return 'unknown' }
     $lines = python (Join-Path $PSScriptRoot 'screen_match.py') $shot
     ($lines | Select-String '^state: (.+)$').Matches[0].Groups[1].Value
 }
@@ -206,7 +215,7 @@ function Wait-State([string] $want, [int] $timeout) {
         if (-not (Get-Moha)) { throw "MOHA exited while waiting for '$want'" }
         $shot = Take-Shot 'wait'
         $st = Get-ScreenState $shot
-        Remove-Item $shot
+        if ($shot) { Remove-Item $shot }
         if ($st -eq $want) { Write-Host ("  state '{0}' after {1:N0}s" -f $want, ((Get-Date) - $t0).TotalSeconds); return $true }
         Start-Sleep -Seconds 1
     }
@@ -215,7 +224,21 @@ function Wait-State([string] $want, [int] $timeout) {
     return $false
 }
 
+# D118: the keys the harness uses, as the virtual pad's buttons (the host plays them: no window needs the focus).
+$PadForKey = @{ enter = 'a'; esc = 'start'; up = 'up'; down = 'down'; left = 'left'; right = 'right'; back = 'b' }
+function Send-Pad([string] $buttons, [double] $dur = 0.15) {
+    python (Join-Path $PSScriptRoot 'pad_cmd.py') --buttons $buttons --dur $dur | Out-Null
+}
+
 function Send-Keys([string] $keys) {
+    if ($Background) {
+        foreach ($k in ($keys -split ',')) {
+            if (-not $PadForKey.ContainsKey($k)) { throw "background mode has no pad button for the key '$k' (enter esc up down left right back)" }
+            Send-Pad $PadForKey[$k]
+            Start-Sleep -Milliseconds 600
+        }
+        return
+    }
     & (Join-Path $PSScriptRoot 'focus-game.ps1') 6>$null | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'could not focus MOHA' }
     & (Join-Path $PSScriptRoot 'sendkey.ps1') ($keys -split ',') -GapMs 600 6>$null | Out-Null
@@ -233,7 +256,7 @@ function Test-InGame {
     Start-Sleep -Milliseconds 1500
     $shot = Take-Shot 'probe'
     $st = Get-ScreenState $shot
-    Remove-Item $shot
+    if ($shot) { Remove-Item $shot }
     if ($st -eq 'pausemenu') { Send-Keys 'esc'; Start-Sleep -Milliseconds 1000; return $true }
     return $false
 }
@@ -242,16 +265,32 @@ function Invoke-ToGameplay {
     if (-not (Wait-State 'mainmenu' 150)) { throw 'main menu not reached' }
     # Cursor onto the bottom metal frame (no menu item there, on either menu) -- hover beats keys.
     $p = Get-Moha
-    if ($p) { [MohaHarness.Win]::ParkCursor([MohaHarness.Win]::FindGameWindow([uint32]$p.Id), 1700, 1000) }
+    # (D118: in background mode the mod answers the game's GetCursorPos with that spot; the real cursor is the user's.)
+    if ($p -and -not $Background) { [MohaHarness.Win]::ParkCursor([MohaHarness.Win]::FindGameWindow([uint32]$p.Id), 1700, 1000) }
     Send-Keys 'enter'                                   # Campaign is highlighted by default
     if (-not (Wait-State 'campaignmenu' 20)) { throw 'campaign menu not reached' }
     Send-Keys 'down'                                    # New -> Continue
     Start-Sleep -Milliseconds 700
     $shot = Take-Shot 'continue-check'
+    if (-not $shot) { throw 'no capture from the mod for the Continue check' }
     $hl = Get-RowMax $shot 293 380 630
     Remove-Item $shot
     if ($hl -lt 240) { throw "Continue is not highlighted (row max $hl) -- refusing to press Enter" }
     $t0 = Get-Date
+    if ($Background) {
+        # D118: no Esc probe (it would need the pause menu and back); the mod's log says when the view is the player's own,
+        # head-tracked, with no menu up -- a line written after Continue was pressed.
+        $seen = @(Select-String -Path $ModLog -Pattern 'cinema: off -- stereo, head-tracked' -CaseSensitive).Count
+        Send-Keys 'enter'
+        while (((Get-Date) - $t0).TotalSeconds -lt 120) {
+            Start-Sleep -Seconds 1
+            if (-not (Get-Moha)) { throw 'MOHA exited while loading' }
+            if (@(Select-String -Path $ModLog -Pattern 'cinema: off -- stereo, head-tracked' -CaseSensitive).Count -gt $seen) {
+                Write-Host ("  in gameplay {0:N0}s after Continue (the mod's log: the view head-tracked, no menu)" -f ((Get-Date) - $t0).TotalSeconds); return
+            }
+        }
+        throw 'gameplay not reached within 120 s (no "cinema: off" line in the mod''s log after Continue)'
+    }
     Send-Keys 'enter'
     # Loading is black, then gameplay. Probe with Esc only once the screen is neither black nor a menu.
     while (((Get-Date) - $t0).TotalSeconds -lt 120) {
@@ -271,6 +310,10 @@ $GameBin = Join-Path $GameDir 'UnrealEngine3\Binaries'
 # D58: the EA app's copy is started directly (its Activation.dll asks the running EA app); Steam's through Steam.
 $IsEA    = Test-Path (Join-Path $GameBin 'Core\Activation.dll')
 $ModLog  = Join-Path $GameBin 'MOHAVR.log'
+# D118: background mode is the deployed ini's [Debug] Background=1 (one switch for the mod and the harness).
+$DeployedIni = Join-Path $GameBin 'MOHAVR.ini'
+$Background  = (Test-Path $DeployedIni) -and ((Get-Content $DeployedIni -Raw) -match '(?m)^Background=1\s*$')
+$GuardStop   = Join-Path $env:TEMP 'MOHAVR\focus-guard.stop'
 
 # Waits for a line in the mod's own log (D9: once the mod exists, progress comes from its log).
 function Wait-Log([string] $pattern, [int] $timeout) {
@@ -323,6 +366,13 @@ switch ($Action) {
         $backup = (& (Join-Path $PSScriptRoot 'userdata.ps1') backup | Select-Object -Last 1)
         Save-State ([pscustomobject]@{ backup = $backup; restored = $false; launched = (Get-Date).ToString('o'); pid = 0 })
         $mode = if ($Fullscreen) { '-fullscreen' } else { '-windowed' }
+        if ($Background) {
+            if ($Fullscreen) { throw 'background mode is windowed only' }
+            New-Item -ItemType Directory -Force (Split-Path $GuardStop) | Out-Null
+            Remove-Item $GuardStop -ErrorAction SilentlyContinue
+            Start-Process python -ArgumentList ('"{0}"' -f (Join-Path $PSScriptRoot 'focus.py')), 'guard', '--stop', ('"{0}"' -f $GuardStop), '--out', ('"{0}"' -f (Join-Path $Logs 'focus-guard.log')) -WindowStyle Hidden
+            Write-Host '  background mode: the game stays behind your windows (logs\focus-guard.log)'
+        }
         if ($IsEA) { Start-Process (Join-Path $GameBin 'MOHA.exe') -WorkingDirectory $GameBin -ArgumentList (@($ExtraArgs) + @($mode, "ResX=$Width", "ResY=$Height", '-log')) }
         else { & $SteamExe -applaunch $AppId @ExtraArgs $mode "ResX=$Width" "ResY=$Height" -log }
         $t0 = Get-Date; $p = $null
@@ -361,7 +411,11 @@ switch ($Action) {
         if (-not $ok) { exit 1 }
     }
 
-    'state' { $shot = Take-Shot 'state'; python (Join-Path $PSScriptRoot 'screen_match.py') $shot; Write-Host $shot }
+    'state' {
+        $shot = Take-Shot 'state'
+        if (-not $shot) { Write-Host 'state: unknown (no capture from the mod)' }
+        else { python (Join-Path $PSScriptRoot 'screen_match.py') $shot; Write-Host $shot }
+    }
 
     'shot'  { Take-Shot ($(if ($Arg1) { $Arg1 } else { 'shot' })) }
 
@@ -386,11 +440,13 @@ switch ($Action) {
                 Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds $SteamCooldownSec
             }
         } else { Write-Host 'MOHA not running' }
+        if ($Background -or (Test-Path (Split-Path $GuardStop))) { Set-Content -Path $GuardStop -Value 'stop' -ErrorAction SilentlyContinue }
         Save-ModLog
         Restore-UserData
     }
 
     'alttab' {
+        if ($Background) { throw 'alttab is a focus test: run it in the foreground mode (deploy without Debug.Background)' }
         # What a player's alt-tab does to a fullscreen game: lose focus/minimise, then come back.
         $p = Get-Moha; if (-not $p) { throw 'MOHA is not running' }
         $hwnd = [MohaHarness.Win]::FindGameWindow([uint32]$p.Id)

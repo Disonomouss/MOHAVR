@@ -2167,3 +2167,57 @@ hud, then hold X."
   mod had started normally; why the movie was not skipped is not established); the rerun passed. Cost: the pacer's wait
   stayed 9.4-9.5 ms a Draw at 89-90 Draws a second with the head's test running at two actions. A first version also passed a thing the head faced on the ground whatever its
   pitch; dropped once the camera's pitch was seen to be the head's already (logs/uselook-a-MOHAVR.log).
+
+### D118. Tests behind the player's windows: the harness's background mode -- Decided 2026-11-29
+- **Why:** the player: "Can you run these tests without taking the PCs focus?", then "build the no-focus test mode". Every
+  harness run took the foreground, the keyboard and the mouse for a minute or more, and a run was lost whenever the
+  player went on working (and their keys and mouse reached the game: in one foreground run the soldier walked 64 units
+  on his own between two test steps).
+- **Measured** (work/research/tests/bg_meas1.ps1: gameplay reached the old way, then the foreground given back and the
+  game's windows sent to the bottom; `tools/focus.py watch` beside it):
+  - In the foreground the game clips the cursor to its window and recentres it (the watcher: 4 clips, 2 jumps, the
+    foreground held 35 s).
+  - Out of the foreground it goes on at 90 Draws a second and still takes game commands and the mod's capture. It does
+    not pause. But its ShowCursor count rises to 0, which the mod reads as a menu ("cinema: ON ... UI menu: cursor shown":
+    the view flat, the hands idle), and a pad's Start does nothing.
+- **Read in the exe** (tools/pe_imports.py, tools/disasm.py; addresses.hpp has the sites):
+  - FWindowsViewport's input poll reads the pads only while `GetFocus()` is its window (0x109240FB).
+  - Its cursor update captures and clips the mouse when `GetForegroundWindow()` / `GetFocus()` is its window (0x10923960).
+  - The DirectInput mouse and keyboard are set `DISCL_FOREGROUND | DISCL_NONEXCLUSIVE` on the foreground window before
+    each Acquire (0x10923DCF, 0x1092419D): out of the foreground they read nothing, so the player's typing and mouse
+    cannot drive a game that is behind their windows.
+- **What:**
+  - **The mod, `[Debug] Background=1`** (src/mohavr/background.cpp; 0 in every shipped ini, and tools/package.ps1 now
+    refuses a package whose ini has it or GameCommands on): verified IAT swaps, in before the game makes its window.
+    `GetFocus` / `GetForegroundWindow` answer the game's window; `SetCursorPos`, `ClipCursor` and `SetCapture` do nothing
+    (the focus is only answered if all three are held back); `GetCursorPos` answers the spot the harness used to park the
+    cursor at (the menus follow hover); the window is created `WS_EX_NOACTIVATE`, shown `SW_SHOWNOACTIVATE` and kept at
+    the bottom of the z-order; `SetFocus` / `SetActiveWindow` do nothing.
+  - **The harness** takes its mode from the deployed ini (one switch): no `focus-game`, `SendInput` or `SetCursorPos`;
+    screens from the mod's capture only; `key` plays the virtual pad through the host (`enter` A, `esc` Start, the
+    arrows the D-pad, `back` B); gameplay after Continue is proven by a new "cinema: off -- stereo, head-tracked" line
+    in the mod's log, not by the Esc probe; `launch` starts `tools/focus.py guard`, which gives the foreground back if
+    the launcher, the EA app or the simulator's window takes it and keeps the game's and the host's windows at the
+    bottom (`quit` ends it).
+  - **The proof, `tools/focus.py watch`:** every 25 ms the foreground window's process, the cursor's clip rectangle and
+    cursor jumps; exit 1 if any of the game's processes held the foreground or the cursor was clipped. (It logs no other
+    program's window title.)
+- **Proven [S]** (the player at the PC, working, throughout):
+  - `work/research/tests/bg_cycle.ps1`: "cycle OK in 43s"; the watcher: "ours held the foreground: never; cursor clipped
+    0 time(s); cursor jumps 0"; the guard gave nothing back (nothing took it). The mod: "the game's window created not
+    to be activated", "shown without activating (ShowWindow 5 -> 4)", SetCapture / ClipCursor / SetCursorPos held back.
+  - `uselook1.ps1 -Background` (D117's whole test, 95 s): every step as in the foreground run; `harness.ps1 ingame`
+    (the pad's Start to the pause menu and back) "in gameplay"; the watcher clean again.
+- **Not proven:**
+  - With nobody at the PC (Windows lets a new window take the foreground more freely then): the guard is what would
+    give it back; it has not had to yet.
+  - Whether the launcher's dialog or the simulator's window shows on top for a moment without taking the foreground
+    (the watcher sees the foreground only): the player's eyes.
+  - Steam's copy (this PC has the EA app's).
+- **Stays in the foreground mode:** any test of focus, the cursor or the pause (D74, D101, D103's real pointer), the
+  `alttab` action (refused in background mode), full screen, and the release check -- background mode fakes the focus,
+  and a release is checked the way a player runs it.
+- **Known difference:** "in gameplay Ns after Continue" is shorter in background mode (3 s against 10-12): it is the log
+  line's time, not the Esc probe's round trip.
+- **A mistake on the way:** the first `uselook1.ps1 -Background` run went in the foreground -- the edit that gave the
+  script the option had failed, and the run was sent with it, not after it.

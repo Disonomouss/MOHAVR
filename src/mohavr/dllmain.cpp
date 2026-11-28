@@ -13,6 +13,7 @@
 #include <string>
 
 #include "addresses.hpp"
+#include "background.hpp"
 #include "build_check.hpp"
 #include "config.hpp"
 #include "crash_dump.hpp"
@@ -29,6 +30,7 @@ namespace {
 
 // The hooks that swap slots in the game's IAT: they need the game's imports resolved.
 void InstallImportHooks(const mohavr::Config& cfg) {
+    mohavr::background::Install(cfg);  // D118 (tests): first, before the game makes its window
     if (cfg.hookD3D9) mohavr::hooks::InstallDirect3DCreate9(cfg);
     mohavr::render::InstallResolution(cfg);
     if (cfg.controllers && cfg.bridgeHost) mohavr::xinput::Install();

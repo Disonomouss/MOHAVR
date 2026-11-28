@@ -161,6 +161,7 @@ bool  debugKnifeTrace = false;   // [Debug] KnifeTrace -- the off-hand knife: it
     bool debugReloadProbe = false;   // [Debug] ReloadProbe -- M0 of the manual reload: logs bones, ammo, hook calls
     int  debugMuzzleFreeze = 0;  // [Debug] MuzzleFreeze -- pause the world N frames after the first flash ([S] tool)
     bool debugGameCommands = false;  // [Debug] GameCommands -- run console commands from %TEMP%\MOHAVR\game_cmd.txt (tests)
+    bool debugBackground = false;    // [Debug] Background -- the game runs behind the user's windows (tests; D118)
     int  bridgeMirror   = 1;      // [Bridge]  Mirror -- the host's desktop mirror: 0 off, 1 over the game window, 2 own window
     bool bridgeHost     = true;   // [Bridge]  Host -- start MOHAVR-host.exe and hand it the frames (D10; needs D3D9On12)
     int  testWrongBuild = 0;  // [Debug]   TestWrongBuild -- 1 pretend the build check failed (M1); 2 a CheckSum-only difference (D80)

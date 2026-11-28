@@ -18,6 +18,11 @@ address-space budget for D3D9On12.
 The build check knows both; on the EA copy the IAT hooks wait for the game's entry point. Harness cycles pass on it
 (`tools/gamedir.txt` now points at it: Steam's copy is uninstalled from this PC). The setup program finds, installs
 into and uninstalls from the EA copy. Open: a headset session on the EA copy [H].
+**Tests run behind the player's windows** (2026-11-29, D118): deploy with `-Set 'Debug.Background=1'` and the harness
+needs no foreground, keyboard or mouse (the game is told it has the focus and cannot touch the mouse; the menus are
+driven by the virtual pad; `tools/focus.py watch` proves it: a cycle and D117's whole test with the game's processes never
+in the foreground). Focus, cursor and pause tests and the release check stay in the foreground mode. Open: with nobody
+at the PC; Steam's copy.
 **A use prompt follows the head** (2026-11-29, D117), after players who turn round for real had to turn the soldier with
 the stick before a prompt in front of them would show: the game's "look at it" test (a charge's spot, a level's use spot)
 takes its direction from the soldier's heading. `[Controls] UseDirection=head` gives it the head's; a player who hasn't
