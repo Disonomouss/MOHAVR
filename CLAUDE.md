@@ -137,6 +137,8 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   foreground or the cursor was clipped); the test scripts take `-Background`. **Not** for tests of focus, the cursor or
   the pause, for full screen, or for the release check (it fakes the focus): those run in the foreground, and say so to
   the player before launching. Send a launch only after the edit it depends on has succeeded, never in the same step.
+  The game then has no taskbar button and sits under every window: if a run dies, `tools\harness.ps1 quit`, then
+  `restore`.
 - The engine writes no log, so screen state comes from `tools/screen_match.py` checks in
   `tools/harness-ref/` (D9). Add a new screen with
   `python tools/screen_match.py --add NAME shot.png X0 Y0 X1 Y1`, using a static UI area.

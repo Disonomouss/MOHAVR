@@ -2170,9 +2170,11 @@ hud, then hold X."
 
 ### D118. Tests behind the player's windows: the harness's background mode -- Decided 2026-11-29
 - **Why:** the player: "Can you run these tests without taking the PCs focus?", then "build the no-focus test mode". Every
-  harness run took the foreground, the keyboard and the mouse for a minute or more, and a run was lost whenever the
-  player went on working (and their keys and mouse reached the game: in one foreground run the soldier walked 64 units
-  on his own between two test steps).
+  harness run took the foreground, the keyboard and the mouse for a minute or more. Two runs were lost with the player
+  at the PC: D116's (logs/th-fail-*: "cinema: ON ... UI menu: cursor shown" mid-test, the picture now measured below for
+  a game that has lost the foreground; why the game then exited is still not known) and D117's (the intro movie; not
+  explained). In one foreground run the pawn was 79 units from the test's gun at one step and 143 at the next, with
+  nothing in the test moving him (cause not established; the player's own keys reaching the game would do it).
 - **Measured** (work/research/tests/bg_meas1.ps1: gameplay reached the old way, then the foreground given back and the
   game's windows sent to the bottom; `tools/focus.py watch` beside it):
   - In the foreground the game clips the cursor to its window and recentres it (the watcher: 4 clips, 2 jumps, the
@@ -2184,8 +2186,8 @@ hud, then hold X."
   - FWindowsViewport's input poll reads the pads only while `GetFocus()` is its window (0x109240FB).
   - Its cursor update captures and clips the mouse when `GetForegroundWindow()` / `GetFocus()` is its window (0x10923960).
   - The DirectInput mouse and keyboard are set `DISCL_FOREGROUND | DISCL_NONEXCLUSIVE` on the foreground window before
-    each Acquire (0x10923DCF, 0x1092419D): out of the foreground they read nothing, so the player's typing and mouse
-    cannot drive a game that is behind their windows.
+    each Acquire (0x10923DCF, 0x1092419D). By DirectInput's rule they should then read nothing while the game is not
+    really the foreground window, whatever it is told (read, not measured: see Not proven).
 - **What:**
   - **The mod, `[Debug] Background=1`** (src/mohavr/background.cpp; 0 in every shipped ini, and tools/package.ps1 now
     refuses a package whose ini has it or GameCommands on): verified IAT swaps, in before the game makes its window.
@@ -2202,15 +2204,25 @@ hud, then hold X."
   - **The proof, `tools/focus.py watch`:** every 25 ms the foreground window's process, the cursor's clip rectangle and
     cursor jumps; exit 1 if any of the game's processes held the foreground or the cursor was clipped. (It logs no other
     program's window title.)
-- **Proven [S]** (the player at the PC, working, throughout):
+- **Proven [S]** (another program's window in the foreground throughout, by the watcher; whether the player was typing
+  at the time it cannot say):
   - `work/research/tests/bg_cycle.ps1`: "cycle OK in 43s"; the watcher: "ours held the foreground: never; cursor clipped
     0 time(s); cursor jumps 0"; the guard gave nothing back (nothing took it). The mod: "the game's window created not
     to be activated", "shown without activating (ShowWindow 5 -> 4)", SetCapture / ClipCursor / SetCursorPos held back.
   - `uselook1.ps1 -Background` (D117's whole test, 95 s): every step as in the foreground run; `harness.ps1 ingame`
     (the pad's Start to the pause menu and back) "in gameplay"; the watcher clean again.
+  - `twohand1.ps1 -Background` (D116's test: the test hands, a raw grip held 24 s, keyframes; 86 s): "foregrip taken",
+    the wrists' largest step 0.28 / 0.36 cm in, 0.33 / 0.37 out, 0.73 / 0.91 round the side (the foreground run: 0.28 /
+    0.36, 0.28 / 0.36, 0.73 / 0.91); the watcher clean.
+  - The foreground mode after the harness's edits: a whole `uselook1.ps1` run on this build with Background=0 (the
+    mistaken one below; logs/modlogs/20261129-003705-run.log) reached gameplay, ran and quit cleanly.
 - **Not proven:**
+  - That the player's typing and mouse cannot reach the game while it is told it has the focus (expected from
+    DISCL_FOREGROUND; nobody has tried keys and mouse during a background run and looked).
   - With nobody at the PC (Windows lets a new window take the foreground more freely then): the guard is what would
-    give it back; it has not had to yet.
+    give it back; it has not had to yet. If the simulator's window took the foreground and lost it during gameplay, D74
+    would pause the game (the host's log: "session state", "focus lost").
+  - The game's sound still plays; nothing was done about it.
   - Whether the launcher's dialog or the simulator's window shows on top for a moment without taking the foreground
     (the watcher sees the foreground only): the player's eyes.
   - Steam's copy (this PC has the EA app's).
