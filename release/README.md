@@ -1,4 +1,4 @@
-# MOHAVR 0.8.18: VR for Medal of Honor: Airborne
+# MOHAVR 0.8.19: VR for Medal of Honor: Airborne
 
 MOHAVR turns the PC version of *Medal of Honor: Airborne* (Steam or the EA app) into a VR game. You get a stereo,
 head-tracked view, motion controllers with guns held in your hands, and physical interactions: holsters on your body,
@@ -24,7 +24,7 @@ wrist. An in-headset menu adjusts all of it. This is a **test build**: read "Kno
 
 ## Install
 
-**Setup program (recommended):** run `MOHAVR-0.8.18-Setup.exe`.
+**Setup program (recommended):** run `MOHAVR-0.8.19-Setup.exe`.
 - It finds the game through Steam or the EA app. If it can't, browse to the game's folder: the one that contains
   `UnrealEngine3\Binaries\MOHA.exe`.
 - It adds three files next to `MOHA.exe`: `dinput8.dll`, `MOHAVR-host.exe` and `MOHAVR.ini`. Nothing of the game's
@@ -37,7 +37,7 @@ wrist. An in-headset menu adjusts all of it. This is a **test build**: read "Kno
 - Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose
   "More info", then "Run anyway".
 
-**Zip (manual):** unzip `MOHAVR-0.8.18.zip` anywhere and double-click `install.cmd`. If your game is somewhere neither
+**Zip (manual):** unzip `MOHAVR-0.8.19.zip` anywhere and double-click `install.cmd`. If your game is somewhere neither
 Steam nor the EA app knows about, run `install.ps1 -GameDir "<game folder>"` instead. It also sets the 4 GB flag
 (`-Keep2GB` leaves `MOHA.exe` alone). The EA app installs under Program Files: right-click `install.cmd` (and later
 `uninstall.cmd`) and choose "Run as administrator".
@@ -213,6 +213,8 @@ Most things are in the menu. A few you may want to change in the ini:
 | `HUD.Letterbox=1` | Keep the cutscenes' black bars (default `0`: hidden in VR). |
 | `Weapon.StanceArms=game` | Let the game animate your arms and gun as you crouch or stand (default `idle`: they stay in your hands). |
 | `Hands.ForegripBlend=12 12` | Two-handed aim as before 0.8.18: the gun stops following your other hand at once when it comes within 12 cm of the gun hand (default `5 12`: it eases over between 12 and 5 cm). |
+| `Controls.UseDirection=body` | "Use" prompts that need you to face them (a demolition charge's spot) as before 0.8.19: they go by your soldier's heading, which only the stick turns (default `head`: they go by where you look, so turning round for real works). |
+| `Comfort.PlantTurn=1` | Planting a charge as before 0.8.19: the game turns your soldier, and the world round you, to face the charge as the plant starts (default `0`: the view stays where it is). |
 | `Input.Controllers=0` | Play with an Xbox controller or mouse and keyboard instead of VR controllers. |
 | `Camera.CinemaScreen=2` | Also show cutscenes on the flat screen (default `1`: menus only). |
 | `Bridge.Mirror=2` | Put the monitor mirror in its own window (`0` turns it off). |

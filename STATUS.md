@@ -25,16 +25,16 @@ in the foreground). Focus, cursor and pause tests and the release check stay in 
 at the PC; Steam's copy.
 **The game aims a charge's plant** (2026-11-29, D120): planting "fires" the charge, and the level's charge-placed event
 goes to whatever that shot hits; the mod's hand aim sent it wherever the gun hand pointed (in three of four test plants a
-wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Not released.
+wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Released in 0.8.19.
 **Planting a charge no longer turns the view** (2026-11-29, D119): the game turns the soldier to the charge as a plant
 starts -- measured 150 deg in 0.32 s for a player who had turned round for real, the world with him. `[Comfort]
 PlantTurn=0` keeps the view's heading through the plant and puts the soldier's back after. Proven on a real charge spot in
-the simulator; not released. Open: how the plant looks in the headset [H].
+the simulator. Released in 0.8.19. Open: how the plant looks in the headset [H].
 **A use prompt follows the head** (2026-11-29, D117), after players who turn round for real had to turn the soldier with
 the stick before a prompt in front of them would show: the game's "look at it" test (a charge's spot, a level's use spot)
 takes its direction from the soldier's heading. `[Controls] UseDirection=head` gives it the head's; a player who hasn't
 turned gets the game's own answer. The player: charges were the item their players hit; proven on a real charge spot
-(`MOHADemoChargeCSA`) in the simulator. Not released. Open: a real charge in the headset [H]; ladders and Kismet "Used"
+(`MOHADemoChargeCSA`) in the simulator. Released in 0.8.19. Open: a real charge in the headset [H]; ladders and Kismet "Used"
 triggers have their own tests on the same heading (not covered).
 **The two-handed aim comes in with distance** (2026-11-28, D116), after a player's clip of the gun snapping to "a default
 position" with both hands on it: within 12 cm of the gun hand the off hand was dropped at once and the gun took the gun
@@ -97,6 +97,7 @@ the view fades in a wall; the menu's Comfort tab (on). Shared block v35.
 **Rings off by default, the firing shake a switch** (2026-10-10, D86-D87): General -> Holster rings / Reload rings
 (off); Comfort -> Firing shake (on). Shared block v34. Released in 0.8.6.
 **The Index's menu controls** (2026-10-09, D85): the Index had no menu bindings (the menu opened, nothing moved it); released in 0.8.5.
+**Release 0.8.19** (published 2026-11-29): a use prompt's look test follows the head (D117), planting a charge no longer turns the view (D119), the game aims the plant's shot (D120); the tests' background mode (D118, not shipped on). None yet judged in the headset.
 **Release 0.8.18** (published 2026-11-28): the two-handed aim comes in with distance instead of snapping at 12 cm (D116; not yet judged in the headset).
 **Release 0.8.17** (published 2026-11-25): Auto resolution by default (D107), Perfect landing (D108), physical crouch's arms (D109), the cutscenes' bars (D110), the arms and gun still through a crouch or stand (D111-D115; D115 not yet judged in the headset).
 **Release 0.8.16** (published 2026-11-13): the arms shown (D106), the pointer on long tabs, the memory in the log (D105).
