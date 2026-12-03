@@ -2387,6 +2387,10 @@ hud, then hold X."
     were PlayerWalking, PlayerPlacingDemoCharge and Airdrop.
   - In A the gun hand turned up to 0.67 deg against its controller over about 0.2 s, mid-sweep (not in B or F); the
     cause is not established.
+  - A recentre after a hold during which a turn was taken and the head then moved (turn-r1's held recentre had the head
+    still after the hold; turn-c1's held case had no turn taken).
+  - Left-hand mode was read, not run: the torso's turn is kept in the real world's sense (its target from the mirrored
+    hands is turned back; only its result is mirrored), so the soldier's turn is taken off it the same way.
 - **What changes for players:**
   - With it on, `MoveDirection=body` ("look around while walking straight") does the same as `head`: the body is
     where you look.
