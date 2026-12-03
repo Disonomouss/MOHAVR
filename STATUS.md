@@ -27,8 +27,12 @@ at the PC; Steam's copy.
 ("when they turn, the compass does not turn with them"): `[Controls] TurnWithHead=1` turns the soldier's heading after
 the head each frame, and takes that turn off the view's mapping so the world doesn't move. The compass, the walk and the
 game's own facing tests now go where the player looks. The gun and arms are kept in the hands through the turn (the bake
-is told, as for a room step), and the host's move stick subtracts the turn (shared block v40). Proven in the simulator.
-Not released. Open: the headset [H]; a manned gun, ladders and the parachute weren't run.
+is told, as for a room step), so is the arms' torso, and the host's move stick subtracts the turn (shared block v40). Held
+under the parachute and on a manned gun; a recentre drops the turn taken. Proven in the simulator. Not released. Open: the
+headset [H]; a manned gun, ladders, left-hand mode weren't run.
+**A second recentre is no longer off by the first** (2026-12-03, D122): the host created each new LOCAL from the head's
+pose in the current one as if it were the runtime's: after the first recentre, every recentre was off by the one before.
+Found while testing D121; proven in the simulator (four in a row, each at the head's heading). Not released.
 **The game aims a charge's plant** (2026-11-29, D120): planting "fires" the charge, and the level's charge-placed event
 goes to whatever that shot hits; the mod's hand aim sent it wherever the gun hand pointed (in three of four test plants a
 wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Released in 0.8.19.

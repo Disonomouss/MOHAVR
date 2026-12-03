@@ -364,8 +364,18 @@ float g_lastWrist[2][3] = {};  // (the trace: the wrists as last solved)
 // torso moved on 89 of 249 frames) and with a hard limit that jumped (19 deg in a frame). Now it follows the hands -- where
 // their midpoint is from the head, when it is 15 cm out (aiming, holding the gun) -- else the head; only past
 // Weapon.BodyTurnDeadzone, smoothly over BodyTurnLag, on the performance counter.
+// D121: the soldier's turns from the head not yet taken off the torso's turn (radians; the views have them).
+std::atomic<int> g_soldierTurnPend{0};  // (micro-radians: an atomic add from the game thread's Draw)
+
 float TorsoTurn(bool mirrored) {
     static float turn = 0.0f;
+    // D121: the soldier turned with the head: the torso's turn is from his heading, so it is taken back by as much -- the
+    // torso stays where it was in the world (without it, every glance turned the shoulders with the head).
+    if (const int p = g_soldierTurnPend.exchange(0)) {
+        turn -= static_cast<float>(p) * 1e-6f;
+        while (turn > 3.14159265f) turn -= 6.2831853f;
+        while (turn < -3.14159265f) turn += 6.2831853f;
+    }
     static LONGLONG last = 0;
     LARGE_INTEGER q, f;
     QueryPerformanceCounter(&q);
@@ -1151,6 +1161,10 @@ bool CarryNow(std::uintptr_t pawn, M4& W) {
 }
 
 }  // namespace
+
+void SoldierTurned(float rad) {
+    g_soldierTurnPend.fetch_add(static_cast<int>(rad * 1e6f));
+}
 
 void NoteView() {
     StanceLock& s = g_stance;

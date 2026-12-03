@@ -2525,8 +2525,10 @@ forward with the stick after turning.
 3. Do the gun and your hands stay in your hands while you turn, slowly and quickly? (yes/no)
 4. After a real turn, does pushing the stick forward walk you where you're looking? (yes/no)
 5. The stick's turn (smooth or snap): does it still work as before? (yes/no)
-6. Recentre after a real turn: what happens, and is it what you expect?
+6. Recentre a few times in a row, facing a different way each time: does the world stay put each time, with you
+   facing where you were looking? (D122: before, the second and later recentres turned the world.)
 7. A mounted gun, a ladder, the parachute, crouching for real: anything odd when you turn for real during them?
+8. Glance left and right a little with the gun held still: do your shoulders and arms stay put? (yes/no)
 
 ## Template
 

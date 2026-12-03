@@ -2416,7 +2416,10 @@ So 0.8.0's features aren't the cause. The VR path (D3D9On12, two views) is.
   yaw (the controller turned 90 deg with the head still: north and the squad beads a quarter turn). The game camera sits
   on the pawn's axis: turning the controller 90 deg moved it 0.2 units. A yaw written to the controller after a Draw
   reaches the camera at the next tick; written during a Draw's command processing (a test command, a snap turn) the next
-  Draw's camera can still have the old yaw (one frame "not the player's own view").
+  Draw's camera can still have the old yaw (one frame "not the player's own view"). Under the parachute the controller is
+  in state `Airdrop` and the pawn in `AirDropControlledFall` (`mohavr chute 30`; logs/turn-r1-chute.txt).
+- **The host's recentre** (D122): a new LOCAL reference space is created with a pose in the runtime's own base space, not
+  in the current LOCAL; the host keeps the current LOCAL's yaw and x / z to compose the head's pose onto.
 - **The loaded levels and their actors** (uselook.cpp `Levels`, `LevelActors`; no offset pinned): UWorld (`addr::kGWorld`)
   has an array of its ULevels, and each ULevel an array of actors whose first entry is that level's WorldInfo. The
   harness's save: 16 levels, 11,751 actors (10,540 in the first).

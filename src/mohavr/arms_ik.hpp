@@ -28,6 +28,9 @@ bool BakedMove(std::uintptr_t component, float (&d)[16]);
 bool FreeHandRel(float (&rel)[16]);
 // Game thread, at the player's view (D111): the arms' Camera bone as the view takes it, for the stance change's lock.
 void NoteView();
+// D121: the mod turned the soldier by `rad` (Unreal yaw sense) and the views have that turn from now on: the arms' torso,
+// turned from his heading, is taken back by as much (it stays where it was in the world). Game thread.
+void SoldierTurned(float rad);
 // Tests (Debug.GameCommands): "mohavr arm trace" logs each arm solve (the torso's turn, the elbows) for 3 s.
 bool TestCommand(const wchar_t* line);
 // While that trace runs: the elbows (world) as the last solve left them.

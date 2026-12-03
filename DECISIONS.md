@@ -2331,12 +2331,18 @@ hud, then hold X."
   - **The move stick.** The host turned it by the head's yaw in LOCAL (MoveDirection=head), which now also holds the
     soldier's turn. It gets the turn taken (shared block v40, `turnTaken` in a reserved slot; no layout change) and
     subtracts it.
+  - **The arms' torso** (D93) eases toward the hands (or the head) from the soldier's heading, so it is taken back by
+    each turn when the views take it (`armsik::SoldierTurned`, at the next Draw's start). Without that, every glance
+    turned the shoulders with the head.
   - **When it holds** (logged on each change, "turn: held -- why"): only in the player's own walking view (the
-    controller's state `PlayerWalking`; not a cutscene or a menu, a manned gun, a plant (D119), the landing's held view,
-    or `Camera.SteadyHeading=0`), and while the head looks within about 70 deg of level. Coming out of a hold, the
+    controller's state `PlayerWalking`; not a cutscene or a menu, a manned gun, a plant (D119), the airdrop (D75's
+    phase: the controller is in state `Airdrop` under the chute), the landing's held view, or
+    `Camera.SteadyHeading=0`), and while the head looks within about 70 deg of level. Coming out of a hold, the
     soldier is turned to the head in one step and the view stays where it is (a step of any size: E below).
-  - The stick and snap turns turn the view as before. A recentre (read in the code, not run) turns the view as it did:
-    the room's new forward is the soldier's heading, and he follows the head from there.
+  - The stick and snap turns turn the view as before.
+  - **A recentre** drops the turn taken from the mapping: the new LOCAL's forward is the soldier's heading, as a
+    recentre always made it. Walking, the view doesn't move at a recentre (he already faced where the head looks).
+    Through a hold, it brings the view back onto his heading, as before.
 - **Proven [S]** (work/research/tests/turn1.ps1, turn2.ps1, background mode; logs/turn-t2-*, turn-b1-*):
   - A (the head swept 90 deg in 1.2 s, the test hands still in the room): the controller and the pawn followed every
     frame ("the head -88.93 in LOCAL, taken -88.93"). The mapping held at -23.58 for all 362 frames; the head in the
@@ -2357,19 +2363,54 @@ hud, then hold X."
     charge turned the soldier onto it (the game's camera -145.3, the head -145.3). "turn: held -- a charge being
     planted", D119's hold, D120's shot, the level's 12 s cutscene, then "turn: the soldier's heading follows the head"
     again.
+  - The torso on a glance (turn3.ps1; logs/turn-r1-*; both hands still in front of the chest, the head 10 or 40 deg
+    and back in 0.3 s each way). The elbows' farthest travel:
+
+    | | 10 deg | 40 deg |
+    |---|---|---|
+    | the switch off (the old behaviour) | 0.4 cm | 0.4 cm |
+    | on, the torso told (shipped) | 0.4 cm | 0.7 cm |
+    | on, the torso not told (`mohavr turn torso 0`) | 3.5 cm | 13.2 cm (5.5 cm off at the end) |
+
+    In the 40 deg glance the off hand's wrist stepped 0.7 cm up and back in one frame (elsewhere 0.14); not explained.
+  - The parachute (`mohavr chute 30`; logs/turn-r1-chute.txt): "turn: held -- the airdrop" from the chute's opening,
+    then "held -- the landing's view held" through the landing.
+  - Recentres (turn4.ps1; logs/turn-c1-*; with D122): three recentres while walking, at 90, 45 and -30 deg. The
+    soldier's yaw and the head's in the world were the same before and after each (-113.6, -68.6, 6.4). Through a hold
+    (`mohavr turn off`, the head then turned 60 deg away), the recentre put the view back on the soldier's heading
+    (6.4). A recentre with a turn taken during a hold (logs/turn-r1-recentre.txt: -90 deg dropped): the view on his
+    heading.
 - **Not proven:**
   - How it feels in the headset [H]: the compass, and the soldier now facing wherever you look.
-  - A manned MG42, a ladder, the parachute, a physical crouch: the gate holds the turn out of states other than
-    PlayerWalking and off a manned gun, but none was run here. The states met in these runs were only PlayerWalking
-    and PlayerPlacingDemoCharge.
-  - The arms' torso (D93) during a real turn: it eases after the head as before (the elbows moved 7 cm over the sweep,
-    0.7 cm in a frame). In A the gun hand turned up to 0.67 deg against its controller over about 0.2 s, mid-sweep. It
-    didn't happen in B or F; the cause is not established.
-- **What changes for players:** with it on, `MoveDirection=body` ("look around while walking straight") no longer does
-  anything different from `head`: the body is where you look. `TurnWithHead=0` gives the old behaviour.
+  - A manned MG42, a ladder, a physical crouch, left-hand mode (the bake's turn goes through the mirror): the gate
+    holds the turn off a manned gun and out of states other than PlayerWalking, but none was run here. The states met
+    were PlayerWalking, PlayerPlacingDemoCharge and Airdrop.
+  - In A the gun hand turned up to 0.67 deg against its controller over about 0.2 s, mid-sweep (not in B or F); the
+    cause is not established.
+- **What changes for players:**
+  - With it on, `MoveDirection=body` ("look around while walking straight") does the same as `head`: the body is
+    where you look.
+  - Cutscenes and manned guns begin from the soldier's heading, which is now where the player last looked, not the
+    stick's heading. The game's own turns (a cutscene's end, mounting a gun) still turn the view as before.
+  - `TurnWithHead=0` gives the old behaviour.
 - **Test notes:** `mohavr turn trace` logs each Draw's step for 5 s (the head in LOCAL, the turn taken, the step, the
   controller and the pawn, the mapping, the game's yaw, the head in the world). `mohavr turn on|off|ini` switches it at
-  run time; `mohavr turn bare|comp` leaves the bake untold (tests only). `work/research/tests/head_sweep.py --from --to
+  run time; `mohavr turn bare|comp` leaves the bake untold, `mohavr turn torso 0|1` the torso (tests only). `work/research/tests/head_sweep.py --from --to
   --seconds [--x --x-to]` turns the simulator's head smoothly. charge1.ps1's "the soldier turned away, the head back on
   the charge" setup only means something with `mohavr turn off`: with the switch on, the soldier follows the head onto
   the charge.
+
+### D122. A second recentre is no longer off by the first -- Decided 2026-12-03
+- **Found** testing D121's recentres (logs/turn-r1-host.log): the host locates the head in its current LOCAL, and
+  creates the new LOCAL in the runtime's own space with that pose as if it were the runtime's. The first recentre was
+  right (the current LOCAL was the runtime's). Every later one was off by the turn of the one before. Measured: the head
+  at 45 deg, the LOCAL recentred at 90: the new LOCAL was put at -45. The view then turned 90 deg at the recentre, not 0.
+  This has been there since the host's Recentre was written; in the headset a second recentre must have looked as if it
+  turned the world by the first one's turn.
+- **What:** the host keeps the current LOCAL's yaw and x / z in the runtime's space, and composes the head's pose onto
+  them (main.cpp; the log line gives both).
+- **Proven [S]** (turn4.ps1; logs/turn-c1-host.log): four recentres in a row with the simulator's head at 90, 45, -30
+  and 30 deg. The host put each new LOCAL at the head's heading (90.0, 45.0, -30.0, 30.0; "the head at yaw -45.0 ... in
+  the old" for the second), and the game's head yaw against the soldier was 0 after each.
+- **Not proven:** a recentre with the head away from the room's centre after an earlier recentre (the simulator's head
+  stayed at x 0, z 0; the position is composed the same way as the yaw).

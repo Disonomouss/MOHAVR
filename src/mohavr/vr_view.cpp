@@ -248,6 +248,7 @@ int   g_turnTaken = 0, g_turnPend = 0;
 int   g_turnTest = 0;             // "mohavr turn on|off|ini": 1 on, 2 off, 0 the ini's
 DWORD g_turnTraceUntil = 0;       // "mohavr turn trace": each Draw's step logged for 5 s
 bool  g_turnBare = false;         // "mohavr turn bare|comp": tests -- the parts' bake not told of the turn (what it fixes)
+bool  g_turnTorso = true;         // "mohavr turn torso 0|1": tests -- the arms' torso not told (what it fixes)
 
 // M7: how the player's last head-tracked view mapped LOCAL into the world (game thread; PoseToWorld).
 struct WorldMap {
@@ -286,6 +287,14 @@ void UpdateOrigin(const shared::Header* hdr, std::uint32_t recenterSeq, const sh
         seenRecenter = recenterSeq;
         if (g_haveOrigin) MLOG("view: recentre #%u from the host -- taking a new position origin", seenRecenter);
         g_haveOrigin = false;
+        // D121: the new LOCAL's forward is the soldier's heading (as a recentre always made it): the turn he took from the
+        // head is dropped from the mapping, or the view would stay off his heading by it through a hold (a manned gun, a
+        // cutscene). Walking, the view doesn't move at all: he already faced where the head looks.
+        if (g_turnTaken) {
+            MLOG("turn: a recentre -- the turn taken from the head (%.1f deg) dropped from the view's mapping",
+                 static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
+            g_turnTaken = 0;
+        }
     }
     if (!(hdr->viewValid & 2u)) return;  // placeholder pose, not tracked yet
     // Virtual Desktop flags its pre-tracking placeholder as tracked (round 3: identity orientation
@@ -1240,6 +1249,7 @@ void ApplyRoomOrigin() {
     g_oz += g_pendOz;
     g_pendOx = g_pendOz = 0.0f;
     g_turnTaken += g_turnPend;  // D121: the last Draw's turn of the soldier, which the controller's yaw has now
+    if (g_turnPend && g_turnTorso) armsik::SoldierTurned(UnrToRad(g_turnPend));  // (the views from now on have it)
     g_turnPend = 0;
 }
 
@@ -1269,6 +1279,7 @@ void HeadTurnStep(shared::Header* hdr) {
     else if (mounted::Manned()) why = "a manned gun";
     else if (uselook::HeldYaw(held)) why = "a charge being planted";
     else if (g_landingHeld) why = "the landing's view held";
+    else if (hdr->airdrop) why = "the airdrop";  // (D75: freefall, the chute, the flare -- the chute's own steering)
     else if (!g_cfg.steadyHeading) why = "Camera.SteadyHeading=0";
     else if (!ctrl) why = "no controller";
     else if ((state = names::StateName(ctrl)) != "PlayerWalking") why = "the controller's state";
@@ -1329,6 +1340,10 @@ bool TurnTestCommand(const wchar_t* line) {
         g_turnTest = 2;
     } else if (!std::wcscmp(line, L"mohavr turn ini")) {
         g_turnTest = 0;
+    } else if (!std::wcscmp(line, L"mohavr turn torso 0")) {
+        g_turnTorso = false;
+    } else if (!std::wcscmp(line, L"mohavr turn torso 1")) {
+        g_turnTorso = true;
     } else if (!std::wcscmp(line, L"mohavr turn bare")) {
         g_turnBare = true;
     } else if (!std::wcscmp(line, L"mohavr turn comp")) {
@@ -1336,7 +1351,7 @@ bool TurnTestCommand(const wchar_t* line) {
     }
     MLOG("turn: test -- '%ls'; the soldier's heading %s the head%s; taken so far %.1f deg", line,
          (g_turnTest == 1 || (g_turnTest == 0 && g_cfg.turnWithHead)) ? "follows" : "does not follow",
-         g_turnBare ? " (the parts' bake NOT told: tests)" : "", static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
+         g_turnBare ? " (the parts' bake NOT told: tests)" : g_turnTorso ? "" : " (the arms' torso NOT told: tests)", static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
     return true;
 }
 

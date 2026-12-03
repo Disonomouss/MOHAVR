@@ -751,6 +751,9 @@ int Run(DWORD gamePid, const std::wstring& runtimeJson, int mirrorMode, bool con
     // through; recenterSeq is bumped only once views in the new space are published (shared_frame.hpp).
     XrSpace prevLocal = XR_NULL_HANDLE;
     std::uint64_t prevLocalUntil = 0;  // game frames <= this were rendered in prevLocal
+    // D122: where the current LOCAL sits in the runtime's own LOCAL (the space each recentre is created in): its yaw (radians,
+    // about +Y) and its x / z (metres). The head is located in the current LOCAL, so a recentre is composed onto it.
+    float localYaw = 0.0f, localX = 0.0f, localZ = 0.0f;
     bool recenterBumpPending = false;
     long xrFrames = 0;
     long newFrames = 0;
@@ -1580,21 +1583,31 @@ int Run(DWORD gamePid, const std::wstring& runtimeJson, int mirrorMode, bool con
                 MLOG("host: recentre ignored (%s)", !menuHeadOk ? "no head pose" : "previous recentre still in flight");
             } else {
                 // New LOCAL = the head's heading (yaw only) at its x/z; y stays (the game re-takes its origin).
+                // D122: the head is located in the current LOCAL, and a reference space is created in the runtime's own:
+                // the head's pose is composed onto the current LOCAL's (before, a second recentre was off by the first's yaw
+                // -- measured: the head at 45 deg, the LOCAL at 90, the new LOCAL put at -45).
                 const auto& q = menuHead.orientation;
                 const float fx = -(2.0f * (q.x * q.z + q.w * q.y)), fz = -(1.0f - 2.0f * (q.x * q.x + q.y * q.y));
                 const float yaw = std::atan2(-fx, -fz);  // R_y(yaw) * (0,0,-1) = (fx, 0, fz)
+                const float lc = std::cos(localYaw), ls = std::sin(localYaw);
+                const float baseYaw = localYaw + yaw;
+                const float baseX = localX + menuHead.position.x * lc + menuHead.position.z * ls;
+                const float baseZ = localZ - menuHead.position.x * ls + menuHead.position.z * lc;
                 XrReferenceSpaceCreateInfo rc{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
                 rc.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
-                rc.poseInReferenceSpace.orientation = {0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f)};
-                rc.poseInReferenceSpace.position = {menuHead.position.x, 0.0f, menuHead.position.z};
+                rc.poseInReferenceSpace.orientation = {0.0f, std::sin(baseYaw * 0.5f), 0.0f, std::cos(baseYaw * 0.5f)};
+                rc.poseInReferenceSpace.position = {baseX, 0.0f, baseZ};
                 XrSpace fresh = XR_NULL_HANDLE;
                 if (XR_SUCCEEDED(xrCreateReferenceSpace(session, &rc, &fresh))) {
                     prevLocal = local;
                     prevLocalUntil = ~0ull;  // set when the bump is published
                     local = fresh;
                     recenterBumpPending = true;
-                    MLOG("host: recentre -- new LOCAL at yaw %.1f deg, x %.2f z %.2f", yaw * 57.2958f,
-                        menuHead.position.x, menuHead.position.z);
+                    MLOG("host: recentre -- new LOCAL at yaw %.1f deg, x %.2f z %.2f (the head at yaw %.1f, x %.2f z %.2f in the old)",
+                         baseYaw * 57.2958f, baseX, baseZ, yaw * 57.2958f, menuHead.position.x, menuHead.position.z);
+                    localYaw = baseYaw;
+                    localX = baseX;
+                    localZ = baseZ;
                 } else {
                     MLOG("host: recentre failed (xrCreateReferenceSpace)");
                 }
