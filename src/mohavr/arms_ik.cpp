@@ -1360,6 +1360,16 @@ void OnMeshUpdate(SafetyHookContext& ctx) {
         if (g_cfg.catchUp) toViewBody = AffineInverse(Wfeet);
         toView = toViewBody;
         if (viewmodel::RoomSince(rs)) toView = Mul(Translate(V3{-rs[0], -rs[1], -rs[2]}), toViewBody);
+        // D121: a turn the mod gave the soldier since then turned the component with the pawn (after the step): the part
+        // now = at the view x step x turn x W, so it is taken back by W, the turn, then the step.
+        float rt[16];
+        if (viewmodel::RoomTurnSince(rt)) {
+            M4 T;
+            std::memcpy(T.m, rt, sizeof(T.m));
+            const bool stepped = viewmodel::RoomSince(rs);
+            toView = Mul(toViewBody, AffineInverse(T));
+            if (stepped) toView = Mul(toView, Translate(V3{-rs[0], -rs[1], -rs[2]}));
+        }
     }
     // D111 / D113 / D114: through a stance change every part is drawn from where idle had it against the view (the lock
     // above): the arms from the held pose, any other part from its held frame.

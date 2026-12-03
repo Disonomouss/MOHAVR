@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import os
+import time
 from pathlib import Path
 
 
@@ -30,7 +31,14 @@ def main():
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / "head_pose_command.json.tmp"
     tmp.write_text(json.dumps(payload))
-    os.replace(tmp, d / "head_pose_command.json")
+    for i in range(50):  # the runtime may have the file open as it reads it (WinError 5)
+        try:
+            os.replace(tmp, d / "head_pose_command.json")
+            break
+        except PermissionError:
+            if i == 49:
+                raise
+            time.sleep(0.005)
     print(f"head pose command: {payload}")
 
 

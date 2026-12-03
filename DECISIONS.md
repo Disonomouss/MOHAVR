@@ -2304,3 +2304,72 @@ hud, then hold X."
   ray back, the Garand in hand, the head tracked. D119's hold as before.
 - **Not proven:** on an intact gun in its own mission (this one is a blown-up gun given its spot again; what its
   cutscene and Kismet do the first time round was not seen); the other things a level may hang on that event.
+
+### D121. A real turn turns the soldier -- Decided 2026-12-03
+- **The player, 2026-12-03:** "Users ask for physical turning to move in game orientation. Currently when they turn, the
+  compass does not turn with them."
+- **Found:**
+  - The soldier's heading (the controller's yaw) only ever moved with the stick; the view added the head's yaw from the
+    room on top. So after a real turn the game's "forward" -- the compass, the game's own tests of facing, what it turns
+    the soldier to -- stayed where the stick had left it. D20 (the walk), D93 (the arms' torso) and D117 (use prompts)
+    each patched one consequence.
+  - The compass reads the controller's yaw: `mohavr use turn 90` (the controller turned, the head still) turned the
+    compass's north and squad beads a quarter turn (logs/shots/turn-m1-before-compass.png, -after-).
+  - The game camera sits on the pawn's axis: a 90 deg turn of the controller moved it 0.2 units (logs/turn-m1-trace.txt).
+    A turn of the soldier moves the eye nowhere, so it needs no position correction.
+  - A controller yaw written after a Draw reaches the game camera at the next tick.
+- **What:** `[Controls] TurnWithHead` (shipped **1**). After each frame is drawn, the soldier is turned by the head's yaw
+  against him: the head's yaw in LOCAL less the turn already taken. The turn is written to the controller's yaw and the
+  pawn's, beside D88's room step (vr_view.cpp `HeadTurnStep`), and is a delta, so a snap turn in the same frame stays.
+  - **The view doesn't move.** LOCAL is turned into the world by the game's yaw less the turn taken (`g_world.yaw`, the
+    mapping). The turn is taken into that mapping at the next Draw's start, when the controller has it (as D94's origin
+    shift). `GameCamera`, `MeshCamera` and `HeadInWorld` still give the game's yaw (`g_world.gameYaw`); their callers use
+    it as the soldier's heading.
+  - **The gun and the arms.** The parts' bake is told of the turn (`viewmodel::RoomTurn`, about the pawn's axis): it is
+    left out of the catch-up and taken back off the parts until the next view, as D99 does for a room step. The room
+    step's own arithmetic is unchanged.
+  - **The move stick.** The host turned it by the head's yaw in LOCAL (MoveDirection=head), which now also holds the
+    soldier's turn. It gets the turn taken (shared block v40, `turnTaken` in a reserved slot; no layout change) and
+    subtracts it.
+  - **When it holds** (logged on each change, "turn: held -- why"): only in the player's own walking view (the
+    controller's state `PlayerWalking`; not a cutscene or a menu, a manned gun, a plant (D119), the landing's held view,
+    or `Camera.SteadyHeading=0`), and while the head looks within about 70 deg of level. Coming out of a hold, the
+    soldier is turned to the head in one step and the view stays where it is (a step of any size: E below).
+  - The stick and snap turns turn the view as before. A recentre (read in the code, not run) turns the view as it did:
+    the room's new forward is the soldier's heading, and he follows the head from there.
+- **Proven [S]** (work/research/tests/turn1.ps1, turn2.ps1, background mode; logs/turn-t2-*, turn-b1-*):
+  - A (the head swept 90 deg in 1.2 s, the test hands still in the room): the controller and the pawn followed every
+    frame ("the head -88.93 in LOCAL, taken -88.93"). The mapping held at -23.58 for all 362 frames; the head in the
+    world equals the game's yaw after each step (a step is at most 9.5 deg, one frame behind). The drawn wrists' largest
+    step in a frame was 0.14 / 0.17 cm, and the gun in the gun hand's frame didn't move.
+  - B (the same with the bake not told: `mohavr turn bare`): the wrists jumped up to 2.25 cm in a frame. That is what
+    RoomTurn removes.
+  - C (a real turn of 88 deg, then the stick forward): the pawn walked at -111.3 deg, the head's direction in the world
+    (-111.3), for 18 units, then slid along a wall.
+  - D (the right stick): the mapping and the game's yaw both turned 68.8 deg; the head's yaw in LOCAL didn't change.
+  - E (the head jumped 180 deg in one pose): one step of 177.7 deg, no "cinema: ON", no held frame; the mapping
+    unchanged.
+  - F, J (a 60 deg turn while the head moves 30 cm: room-scale steps): the mapping held. The wrists' largest step
+    against the eye (3.8-3.9 cm) is the room step's own: H (the switch off, no turn, the same move) gave 4.4 cm.
+  - G (`mohavr turn off` at run time): "held -- off"; the controller stays.
+  - The compass after the real 90 deg turn: turned a quarter turn (logs/shots/turn-t2-compass-0-90.png).
+  - A real charge with the switch on (charge1.ps1 -Plant -After 25; logs/charge-f3-MOHAVR.log): the head turned onto the
+    charge turned the soldier onto it (the game's camera -145.3, the head -145.3). "turn: held -- a charge being
+    planted", D119's hold, D120's shot, the level's 12 s cutscene, then "turn: the soldier's heading follows the head"
+    again.
+- **Not proven:**
+  - How it feels in the headset [H]: the compass, and the soldier now facing wherever you look.
+  - A manned MG42, a ladder, the parachute, a physical crouch: the gate holds the turn out of states other than
+    PlayerWalking and off a manned gun, but none was run here. The states met in these runs were only PlayerWalking
+    and PlayerPlacingDemoCharge.
+  - The arms' torso (D93) during a real turn: it eases after the head as before (the elbows moved 7 cm over the sweep,
+    0.7 cm in a frame). In A the gun hand turned up to 0.67 deg against its controller over about 0.2 s, mid-sweep. It
+    didn't happen in B or F; the cause is not established.
+- **What changes for players:** with it on, `MoveDirection=body` ("look around while walking straight") no longer does
+  anything different from `head`: the body is where you look. `TurnWithHead=0` gives the old behaviour.
+- **Test notes:** `mohavr turn trace` logs each Draw's step for 5 s (the head in LOCAL, the turn taken, the step, the
+  controller and the pawn, the mapping, the game's yaw, the head in the world). `mohavr turn on|off|ini` switches it at
+  run time; `mohavr turn bare|comp` leaves the bake untold (tests only). `work/research/tests/head_sweep.py --from --to
+  --seconds [--x --x-to]` turns the simulator's head smoothly. charge1.ps1's "the soldier turned away, the head back on
+  the charge" setup only means something with `mohavr turn off`: with the switch on, the soldier follows the head onto
+  the charge.

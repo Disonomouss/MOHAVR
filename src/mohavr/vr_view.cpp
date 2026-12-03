@@ -240,15 +240,25 @@ bool  g_haveOrigin = false;
 bool  g_originTaken = false;  // set with each new origin (the crouch's settled line logs the eye after it: GOAL A3)
 float g_ox = 0, g_oy = 0, g_oz = 0;
 float g_pendOx = 0, g_pendOz = 0;  // D94: a room-scale step's origin shift, applied a frame later (with the camera)
+// D121 ([Controls] TurnWithHead): the turn the mod has given the soldier from the head's real turns (Unreal units, right
+// positive). LOCAL is turned into the world by the game's yaw less it, so the view doesn't move when the soldier is turned.
+// A Draw's turn is written to the controller after the frame is drawn and taken into the mapping at the next Draw's start,
+// when the view reads the controller's yaw with it (as a room-scale step's origin shift, D94/D99).
+int   g_turnTaken = 0, g_turnPend = 0;
+int   g_turnTest = 0;             // "mohavr turn on|off|ini": 1 on, 2 off, 0 the ini's
+DWORD g_turnTraceUntil = 0;       // "mohavr turn trace": each Draw's step logged for 5 s
+bool  g_turnBare = false;         // "mohavr turn bare|comp": tests -- the parts' bake not told of the turn (what it fixes)
 
 // M7: how the player's last head-tracked view mapped LOCAL into the world (game thread; PoseToWorld).
 struct WorldMap {
     bool         valid;
     float        base[3];  // the game's own (untracked) view location -- where its shots start
-    float        yaw;      // the game's yaw (radians)
+    float        yaw;      // the yaw LOCAL is turned into the world by (radians): the game's less the turn the soldier took
+                           // from the head (D121; the game's without it)
     shared::Pose head;     // that view's head pose (the translation reference without an origin)
     float        pitch;    // the game's own view pitch (radians) -- the first-person gun is placed with it
     float        mesh[3];  // D109: the camera the first-person parts are posed against (base before the eye's corrections)
+    float        gameYaw;  // D121: the game's yaw (radians): the soldier's heading, the camera's the parts are posed against
 };
 WorldMap g_world{};
 // Debug.MuzzleFreeze: the left eye's final view location and rotation, last stereo frame.
@@ -476,7 +486,9 @@ void ApplyLandingBody(const std::uintptr_t* players) {
 void PublishAirdrop(shared::Header* hdr);
 void RoomScaleStep(shared::Header* hdr);  // D88 (with the physical crouch)
 void ApplyRoomOrigin();                   // D94/D99
+void HeadTurnStep(shared::Header* hdr);   // D121
 bool ChuteTestCommand(const wchar_t* line);
+bool TurnTestCommand(const wchar_t* line);  // D121
 extern float g_crouchComp;  // (defined below, with the physical crouch; the Draw's trace reads it)
 
 void RunTestCommands(const std::uintptr_t* players) {
@@ -537,6 +549,7 @@ void RunTestCommands(const std::uintptr_t* players) {
         if (mounted::TestCommand(line)) continue;  // "mohavr mg ..." (GOAL D)
         if (pickup::TestCommand(line)) continue;   // "mohavr pickup ..." (D77)
         if (uselook::TestCommand(line)) continue;  // "mohavr use ..." (D117)
+        if (TurnTestCommand(line)) continue;       // "mohavr turn ..." (D121)
         if (loadout::TestCommand(line)) continue;  // "mohavr ui" (D79)
         if (armsik::TestCommand(line)) continue;   // "mohavr arm trace" (D98)
         if (pointer::TestCommand(line)) continue;  // "mohavr cursor x y", "mohavr click" (D103)
@@ -759,6 +772,7 @@ void __fastcall Hook_Draw(void* self, void* /*edx*/, void* viewport, void* canva
     // flicked 8 cm off the hands and back. Now the next tick places the camera with it, the view takes the origin shift at
     // the next Draw's start, and the parts' bake takes the step back off until that view (viewmodel::RoomStep).
     if (hdr) RoomScaleStep(hdr);
+    if (hdr) HeadTurnStep(hdr);  // D121: after the room step (its ClientSetLocation sets the controller's rotation)
     // Back to a full-screen player (and its own view state) for anything outside Draw.
     auto* lp = static_cast<std::uint8_t*>(player);
     void*& vs = *reinterpret_cast<void**>(lp + addr::kLocalPlayerViewState);
@@ -1225,6 +1239,105 @@ void ApplyRoomOrigin() {
     g_ox += g_pendOx;
     g_oz += g_pendOz;
     g_pendOx = g_pendOz = 0.0f;
+    g_turnTaken += g_turnPend;  // D121: the last Draw's turn of the soldier, which the controller's yaw has now
+    g_turnPend = 0;
+}
+
+// D121 ([Controls] TurnWithHead; players: "when they turn, the compass does not turn with them"): a real turn turns the
+// soldier. After the frame is drawn, the soldier's heading (the controller's yaw, and the pawn's, as the next tick would
+// set it) is turned by the head's yaw against it -- the head's yaw in LOCAL less the turn taken so far -- and the turn is
+// taken off the view's mapping at the next Draw's start, when the controller has it: the world stays where it was, the
+// compass, the walk and the game's own tests of facing go where the player looks. The parts' bake takes the turn back off
+// (viewmodel::RoomTurn), as for a room-scale step. Only in the player's own walking view: not a cutscene, a manned gun, a
+// plant (D119), the parachute's landing -- the controller's state PlayerWalking. A head looking (nearly) straight up or
+// down keeps the last heading.
+void HeadTurnStep(shared::Header* hdr) {
+    const bool want = g_turnTest == 1 || (g_turnTest == 0 && g_cfg.turnWithHead);
+    const bool trace = g_turnTraceUntil && static_cast<LONG>(GetTickCount() - g_turnTraceUntil) < 0;
+    auto publish = [&] {
+        hdr->turnTaken = UnrToRad(static_cast<std::int16_t>(static_cast<std::uint16_t>((g_turnTaken + g_turnPend) & 0xFFFF)));
+    };
+    const std::uintptr_t pawn = aim::LocalPlayerPawn();
+    const int co = pawn ? names::PropertyOffset(pawn, "Controller") : -1;
+    const std::uintptr_t ctrl = co >= 0 ? names::ReadPointer(pawn + co) : 0;
+    std::string state;
+    const char* why = nullptr;
+    int held = 0;
+    if (!want) why = "off";
+    else if (!g_world.valid) why = "no head-tracked view yet";
+    else if (g_cinema || !g_viewIsPlayers) why = "not the player's own view";
+    else if (mounted::Manned()) why = "a manned gun";
+    else if (uselook::HeldYaw(held)) why = "a charge being planted";
+    else if (g_landingHeld) why = "the landing's view held";
+    else if (!g_cfg.steadyHeading) why = "Camera.SteadyHeading=0";
+    else if (!ctrl) why = "no controller";
+    else if ((state = names::StateName(ctrl)) != "PlayerWalking") why = "the controller's state";
+    // The head's forward, horizontal, in the view's frame (Unreal axes: the yaw is its turn from LOCAL's forward).
+    const Vec3 f = QuatRotate(g_world.head, 0.0f, 0.0f, -1.0f);
+    const Vec3 u = XrToUe(f.x, f.y, f.z);
+    const float flat = std::sqrt(u.x * u.x + u.y * u.y);
+    if (!why && flat < 0.34f) why = "looking (nearly) straight up or down";
+    // A change of what it does: logged.
+    static std::string last;
+    static int logged = 0;
+    const std::string now = why ? std::string(why) + (state.empty() ? "" : " " + state) : "follows";
+    if (now != last && logged < 60) {
+        ++logged;
+        if (why && !std::strcmp(why, "off") && last.empty()) MLOG("turn: a real turn leaves the soldier's heading ([Controls] TurnWithHead=0)");
+        else if (!why) MLOG("turn: the soldier's heading follows the head (%s; taken so far %.1f deg)", state.c_str(),
+                            static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
+        else MLOG("turn: held -- %s%s%s", why, state.empty() ? "" : " ", state.c_str());
+    }
+    last = now;
+    if (why) {
+        if (trace) MLOG("turn: trace -- held (%s)", why);
+        publish();
+        return;
+    }
+    const int h = RadToUnr(std::atan2(u.y, u.x));
+    const int e = static_cast<std::int16_t>(static_cast<std::uint16_t>((h - g_turnTaken) & 0xFFFF));
+    int* cr = reinterpret_cast<int*>(ctrl + addr::kActorRotation);
+    int* pr = reinterpret_cast<int*>(pawn + addr::kActorRotation);
+    if (trace)
+        MLOG("turn: trace -- the head %.2f deg in LOCAL, taken %.2f, the step %+.2f; the controller %d, the pawn %d; the view's "
+             "mapping %.2f, the game's %.2f, the head in the world %.2f deg", h * 360.0f / 65536.0f,
+             static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f,
+             e * 360.0f / 65536.0f, cr[1], pr[1], g_world.yaw * 57.29578f, g_world.gameYaw * 57.29578f,
+             (g_world.yaw + std::atan2(u.y, u.x)) * 57.29578f);
+    if (e > -6 && e < 6) {  // (0.03 deg)
+        publish();
+        return;
+    }
+    cr[1] += e;
+    pr[1] += e;
+    const float pivot[3] = {reinterpret_cast<const float*>(pawn + addr::kActorLocation)[0],
+                            reinterpret_cast<const float*>(pawn + addr::kActorLocation)[1],
+                            reinterpret_cast<const float*>(pawn + addr::kActorLocation)[2]};
+    if (!g_turnBare) viewmodel::RoomTurn(pivot, UnrToRad(e));
+    g_turnPend += e;
+    publish();
+}
+
+bool TurnTestCommand(const wchar_t* line) {
+    if (std::wcsncmp(line, L"mohavr turn", 11) != 0) return false;
+    if (!std::wcscmp(line, L"mohavr turn trace")) {
+        g_turnTraceUntil = GetTickCount() + 5000;
+        if (!g_turnTraceUntil) g_turnTraceUntil = 1;
+    } else if (!std::wcscmp(line, L"mohavr turn on")) {
+        g_turnTest = 1;
+    } else if (!std::wcscmp(line, L"mohavr turn off")) {
+        g_turnTest = 2;
+    } else if (!std::wcscmp(line, L"mohavr turn ini")) {
+        g_turnTest = 0;
+    } else if (!std::wcscmp(line, L"mohavr turn bare")) {
+        g_turnBare = true;
+    } else if (!std::wcscmp(line, L"mohavr turn comp")) {
+        g_turnBare = false;
+    }
+    MLOG("turn: test -- '%ls'; the soldier's heading %s the head%s; taken so far %.1f deg", line,
+         (g_turnTest == 1 || (g_turnTest == 0 && g_cfg.turnWithHead)) ? "follows" : "does not follow",
+         g_turnBare ? " (the parts' bake NOT told: tests)" : "", static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
+    return true;
 }
 
 void RoomScaleStep(shared::Header* hdr) {
@@ -1717,10 +1830,12 @@ void OnViewPoint(SafetyHookContext& ctx) {
                           : (g_viewIsPlayers && mounted::HandsNow()) ? UnrToRad(g_ctrlYaw)
                           : steady                                 ? UnrToRad(rot[1] + g_camYawDev)
                                                                    : UnrToRad(rot[1]);
+    // D121: LOCAL into the world -- the game's yaw less the turn the soldier has taken from the head.
+    const float mapYaw = gameYaw - UnrToRad(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF)));
     if (g_thisEye == 0 && g_viewIsPlayers) {
         // M7: the mapping this frame uses, for PoseToWorld (before the head moves `loc`).
-        g_world = {true, {loc[0], loc[1], loc[2]}, gameYaw, head, UnrToRad(static_cast<std::int16_t>(rot[0] & 0xFFFF)),
-                   {meshCam[0], meshCam[1], meshCam[2]}};
+        g_world = {true, {loc[0], loc[1], loc[2]}, mapYaw, head, UnrToRad(static_cast<std::int16_t>(rot[0] & 0xFFFF)),
+                   {meshCam[0], meshCam[1], meshCam[2]}, gameYaw};
         std::memcpy(g_gameCam, gameCam, sizeof(g_gameCam));
         TrackCameraSway(loc, rot[1]);
     }
@@ -1730,9 +1845,9 @@ void OnViewPoint(SafetyHookContext& ctx) {
 
     // View basis in Unreal axes, then turned by the game's yaw (body heading).
     const Vec3 fXr = QuatRotate(p, 0, 0, -1), rXr = QuatRotate(p, 1, 0, 0), uXr = QuatRotate(p, 0, 1, 0);
-    const Vec3 F = YawRotate(XrToUe(fXr.x, fXr.y, fXr.z), gameYaw);
-    const Vec3 R = YawRotate(XrToUe(rXr.x, rXr.y, rXr.z), gameYaw);
-    const Vec3 U = YawRotate(XrToUe(uXr.x, uXr.y, uXr.z), gameYaw);
+    const Vec3 F = YawRotate(XrToUe(fXr.x, fXr.y, fXr.z), mapYaw);
+    const Vec3 R = YawRotate(XrToUe(rXr.x, rXr.y, rXr.z), mapYaw);
+    const Vec3 U = YawRotate(XrToUe(uXr.x, uXr.y, uXr.z), mapYaw);
 
     // FMatrix::Rotator (UE3): pitch/yaw from X, roll from Y/Z against the unrolled Y axis.
     const float yaw = std::atan2(F.y, F.x);
@@ -1753,7 +1868,7 @@ void OnViewPoint(SafetyHookContext& ctx) {
     else if (g_thisStereo) { ox = head.px; oy = head.py; oz = head.pz; }
     else translate = false;
     if (translate) {
-        const Vec3 d = YawRotate(XrToUe(p.px - ox, p.py - oy, p.pz - oz), gameYaw);
+        const Vec3 d = YawRotate(XrToUe(p.px - ox, p.py - oy, p.pz - oz), mapYaw);
         // World scale: live from the host's menu (the player's saved setting) once set, else the ini.
         // It scales both head translation and, in stereo, the eye separation -> perceived world size.
         const float live = hdr->unitsPerMeter;
@@ -2293,7 +2408,7 @@ bool HeadInWorld(float (&pos)[3], float& yaw, float& unitsPerMeter) {
     if (!g_world.valid) return false;
     float fwd[3];
     if (!PoseToWorld(g_world.head, pos, fwd, unitsPerMeter)) return false;
-    yaw = g_world.yaw;
+    yaw = g_world.gameYaw;
     return true;
 }
 
@@ -2321,7 +2436,7 @@ bool GameCamera(float (&loc)[3], float& pitch, float& yaw) {
     if (!g_world.valid) return false;
     for (int i = 0; i < 3; ++i) loc[i] = g_world.base[i];
     pitch = g_world.pitch;
-    yaw = g_world.yaw;
+    yaw = g_world.gameYaw;
     return true;
 }
 
@@ -2337,7 +2452,7 @@ bool MeshCamera(float (&loc)[3], float& pitch, float& yaw) {
     if (!g_world.valid) return false;
     for (int i = 0; i < 3; ++i) loc[i] = g_world.mesh[i];
     pitch = g_world.pitch;
-    yaw = g_world.yaw;
+    yaw = g_world.gameYaw;
     return true;
 }
 

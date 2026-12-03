@@ -79,5 +79,11 @@ bool BodyMoveSinceView(float (&w)[16], bool centre = false);
 void RoomStep(const float (&d)[3]);
 // The room-scale steps since the player view the parts' placement comes from (world units); false if none.
 bool RoomSince(float (&d)[3]);
+// D121: the soldier turned by the mod -- `yaw` radians about the vertical through `pivot` (the pawn's location: the game
+// camera sits on that axis, measured 0.2 cm off) -- after the frame is drawn, as a room-scale step is (D99). Not a turn of the
+// player's: the hands stay where they are in the world. Told after the step of the same Draw.
+void RoomTurn(const float (&pivot)[3], float yaw);
+// Those turns since the player view the parts' placement comes from (a world transform, row vectors); false if none.
+bool RoomTurnSince(float (&m)[16]);
 
 }  // namespace mohavr::viewmodel

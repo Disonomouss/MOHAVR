@@ -2511,6 +2511,23 @@ soldier is turned. Before, after turning round for real, you had to turn with th
 7. After a plant (D120): does the mission go on as it should -- the gun blown up, the objective ticked, the cutscene if
    there is one -- wherever your gun hand was pointing? Did a plant ever "not count" before?
 
+### Turning for real turns your soldier (D121)
+**Changed:** when you turn your body or head for real, your soldier turns with you. The compass, the direction you walk
+and the way the game thinks you face all follow where you look. The world itself shouldn't move when you turn.
+`[Controls] TurnWithHead=0` in the ini brings back the old way (only the stick turns him).
+
+**How to try it:** stand still, then turn round slowly for real, then quickly. Watch the compass on your wrist. Then walk
+forward with the stick after turning.
+
+**Questions:**
+1. Does the compass turn with you as you turn for real? (yes/no)
+2. Does the world stay perfectly still while you turn your head or body? Any jump, slide or wobble? (describe)
+3. Do the gun and your hands stay in your hands while you turn, slowly and quickly? (yes/no)
+4. After a real turn, does pushing the stick forward walk you where you're looking? (yes/no)
+5. The stick's turn (smooth or snap): does it still work as before? (yes/no)
+6. Recentre after a real turn: what happens, and is it what you expect?
+7. A mounted gun, a ladder, the parachute, crouching for real: anything odd when you turn for real during them?
+
 ## Template
 
 ### Round N: YYYY-MM-DD, <milestone>

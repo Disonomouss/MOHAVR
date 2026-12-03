@@ -127,6 +127,10 @@ struct State {
     M4    pawnFrame;
     float pawnHalf = 0.0f;  // D112: the collision cylinder's half height at this view (PawnFrame is the feet's)
     float roomSince[3] = {0.0f, 0.0f, 0.0f};  // D99: room-scale steps since this view (world units)
+    // D121: the turns the mod has given the soldier from the head since this view (a world transform, row vectors; after
+    // the steps), and whether there are any.
+    M4    roomTurn{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
+    bool  turned = false;
     // D21 manual reload: the host's flags, pull, held magazine and rack, read with the hands (RELOAD-DESIGN X3), and the
     // held magazine's grab-point frame mapped like the off hand's (mirrored with it).
     bool  reloadValid, magValid;
@@ -947,6 +951,8 @@ void OnPlayerView() {
     g_state.camInv = camInv;
     g_state.noHands = false;
     g_state.roomSince[0] = g_state.roomSince[1] = g_state.roomSince[2] = 0.0f;
+    g_state.roomTurn = M4{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}}};
+    g_state.turned = false;
     ReleaseSRWLockExclusive(&g_lock);
 }
 
@@ -1068,6 +1074,29 @@ void RoomStep(const float (&d)[3]) {
         g_state.roomSince[i] += d[i];       // and the bakes take it back off the parts' frames
     }
     ReleaseSRWLockExclusive(&g_lock);
+}
+
+void RoomTurn(const float (&pivot)[3], float yaw) {
+    if (!g_installed || yaw == 0.0f) return;
+    // A turn about the vertical through the pivot (Unreal yaw: +X toward +Y), as a row-vector transform.
+    const float co = std::cos(yaw), si = std::sin(yaw);
+    const float x[3] = {co, si, 0.0f}, y[3] = {-si, co, 0.0f},
+                t[3] = {pivot[0] - (pivot[0] * co - pivot[1] * si), pivot[1] - (pivot[0] * si + pivot[1] * co), 0.0f};
+    const M4 r = Frame(x, y, kAxisZ, t);
+    AcquireSRWLockExclusive(&g_lock);
+    g_state.pawnFrame = Mul(g_state.pawnFrame, r);  // not a walk: the catch-up leaves it out
+    g_state.roomTurn = Mul(g_state.roomTurn, r);    // and the bakes take it back off the parts' frames
+    g_state.turned = true;
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+bool RoomTurnSince(float (&m)[16]) {
+    if (!g_installed) return false;
+    AcquireSRWLockShared(&g_lock);
+    const bool turned = g_state.turned;
+    std::memcpy(m, g_state.roomTurn.m, sizeof(m));
+    ReleaseSRWLockShared(&g_lock);
+    return turned;
 }
 
 bool RoomSince(float (&d)[3]) {

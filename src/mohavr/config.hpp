@@ -39,6 +39,7 @@ struct Config {
     bool  loadoutList = true;     // [Controls] LoadoutList: the mission loadout's weapon list moved by the pad (D79; a fix)
     bool  grabPickup = true;      // [Controls] GrabPickup: a free grip on a weapon takes it (D77; the menu's hdr->pickupMode)
     bool  useHead = true;         // [Controls] UseDirection=head: a use prompt's look test takes the head's direction (D117)
+    bool  turnWithHead = true;    // [Controls] TurnWithHead: a real turn turns the soldier (his heading, the compass) with the head (D121)
     bool  plantTurn = false;      // [Comfort] PlantTurn: 1 = planting a charge turns the view with the soldier (the game's; D119)
     bool  holdOpen = true;     // [ManualReload] HoldOpen -- an emptied bolt action stays open (the follower) until loaded (GOAL A2)
     bool  reloadGrips = true;     // [ManualReload] Grips: the reload animations' hand on the magazine / handle (round 31)

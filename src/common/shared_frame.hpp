@@ -28,7 +28,7 @@
 namespace mohavr::shared {
 
 inline constexpr std::uint32_t kMagic   = 0x3152564D;  // "MVR1"
-inline constexpr std::uint32_t kVersion = 39;          // 2: views + render pose (M3); 3: per-eye meta (M4); 4: live settings; 5: recentre + height; 6: virtual pad; 7: aim poses; 8: gun fit; 9: hands; 10: throwing; 11: weapon kind; 12: free hand; 13: view times; 14: manual reload; 15: the reload grips' held magazine; 16: grip adjustments; 17: the slide insert; 18: the two-stage action; 19: the pump (no layout change); 20: the off-hand grenade; 21: the off-hand pistol; 22: the gun hand's grenade by pin, cook and grip (no layout change); 23: physical melee; 24: scopes; 25: the off-hand knife; 26: the knife's hold adjusted; 27: the rack eject (no layout change); 28: the wrist HUD; 29: physical crouch (no layout change); 30: the main gun's shots (D74); 31: the airdrop phase (D75); 32: the recoil, the grab pickup, the MG42 by hand (D76-D78); 33: the damage flash (D84); 34: the firing shake (D87); 35: room-scale walking (D88); 36: the spare magazine in the pouch (D89); 37: the menu pointer (D103); 38: the arms shown (D106); 39: the perfect landing (D108, no layout change)
+inline constexpr std::uint32_t kVersion = 40;          // 2: views + render pose (M3); 3: per-eye meta (M4); 4: live settings; 5: recentre + height; 6: virtual pad; 7: aim poses; 8: gun fit; 9: hands; 10: throwing; 11: weapon kind; 12: free hand; 13: view times; 14: manual reload; 15: the reload grips' held magazine; 16: grip adjustments; 17: the slide insert; 18: the two-stage action; 19: the pump (no layout change); 20: the off-hand grenade; 21: the off-hand pistol; 22: the gun hand's grenade by pin, cook and grip (no layout change); 23: physical melee; 24: scopes; 25: the off-hand knife; 26: the knife's hold adjusted; 27: the rack eject (no layout change); 28: the wrist HUD; 29: physical crouch (no layout change); 30: the main gun's shots (D74); 31: the airdrop phase (D75); 32: the recoil, the grab pickup, the MG42 by hand (D76-D78); 33: the damage flash (D84); 34: the firing shake (D87); 35: room-scale walking (D88); 36: the spare magazine in the pouch (D89); 37: the menu pointer (D103); 38: the arms shown (D106); 39: the perfect landing (D108, no layout change); 40: the soldier turns with the head (D121, no layout change)
 inline constexpr std::uint32_t kRing    = 3;
 
 // OpenXR conventions throughout (right-handed, +Y up, -Z forward, metres), in the host's LOCAL
@@ -133,7 +133,11 @@ struct Header {
     volatile float         unitsPerMeter;          // host -> game: live world scale (Unreal units per metre)
     volatile float         heightOffset;           // host -> game: v5, metres added to the camera height (seated/standing)
     volatile std::uint32_t recenterSeq;            // host -> game: v5, bumped when the host recentres LOCAL space
-    float                  reservedSettings[4];
+    // Game -> host, v40 (D121, [Controls] TurnWithHead): the turn the mod has given the soldier from the head's real turns
+    // (radians, Unreal's sense: positive turns right; wrapped). The soldier's heading is LOCAL's forward turned by it, so the
+    // head's yaw against the soldier is its LOCAL yaw less this (the move stick's MoveDirection=head).
+    volatile float         turnTaken;
+    float                  reservedSettings[3];
 
     // --- v6: the virtual Xbox pad, host -> game (M6, Input.Controllers; seqlock: padSeq odd while the
     // host writes). The game's XInputGetState(0) returns this while padActive (XINPUT_GAMEPAD layout).

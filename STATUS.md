@@ -23,6 +23,12 @@ needs no foreground, keyboard or mouse (the game is told it has the focus and ca
 driven by the virtual pad; `tools/focus.py watch` proves it: a cycle and D117's whole test with the game's processes never
 in the foreground). Focus, cursor and pause tests and the release check stay in the foreground mode. Open: with nobody
 at the PC; Steam's copy.
+**A real turn turns the soldier** (2026-12-03, D121), after players asked for physical turning to turn them in the game
+("when they turn, the compass does not turn with them"): `[Controls] TurnWithHead=1` turns the soldier's heading after
+the head each frame, and takes that turn off the view's mapping so the world doesn't move. The compass, the walk and the
+game's own facing tests now go where the player looks. The gun and arms are kept in the hands through the turn (the bake
+is told, as for a room step), and the host's move stick subtracts the turn (shared block v40). Proven in the simulator.
+Not released. Open: the headset [H]; a manned gun, ladders and the parachute weren't run.
 **The game aims a charge's plant** (2026-11-29, D120): planting "fires" the charge, and the level's charge-placed event
 goes to whatever that shot hits; the mod's hand aim sent it wherever the gun hand pointed (in three of four test plants a
 wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Released in 0.8.19.

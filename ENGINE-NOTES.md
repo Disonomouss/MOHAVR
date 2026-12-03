@@ -2412,6 +2412,11 @@ So 0.8.0's features aren't the cause. The VR path (D3D9On12, two views) is.
     `csaList[0]`'s location and rotation) whatever was hit, and `Impact.HitActor.TriggerEventClass(SeqEvent_DemoChargePlaced)`
     -- the level's event goes to the actor the trace hit. The game's own line (the eye, pitch 0, the charge's yaw) meets
     the gun at 0.6 m; Husky's level answers with a 12 s cutscene that moves the player.
+- **The soldier's heading, the compass and the camera** (D121, measured): the HUD's compass turns with the controller's
+  yaw (the controller turned 90 deg with the head still: north and the squad beads a quarter turn). The game camera sits
+  on the pawn's axis: turning the controller 90 deg moved it 0.2 units. A yaw written to the controller after a Draw
+  reaches the camera at the next tick; written during a Draw's command processing (a test command, a snap turn) the next
+  Draw's camera can still have the old yaw (one frame "not the player's own view").
 - **The loaded levels and their actors** (uselook.cpp `Levels`, `LevelActors`; no offset pinned): UWorld (`addr::kGWorld`)
   has an array of its ULevels, and each ULevel an array of actors whose first entry is that level's WorldInfo. The
   harness's save: 16 levels, 11,751 actors (10,540 in the first).

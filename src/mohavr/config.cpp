@@ -285,6 +285,7 @@ Config LoadConfig(const std::wstring& dir) {
     c.roomScale      = get(L"Comfort", L"RoomScale", c.roomScale);
     c.perfectLanding = get(L"Comfort", L"PerfectLanding", c.perfectLanding);
     c.plantTurn      = get(L"Comfort", L"PlantTurn", c.plantTurn);
+    c.turnWithHead   = get(L"Controls", L"TurnWithHead", c.turnWithHead);
     c.jumpLift       = get(L"Camera", L"JumpLift", c.jumpLift);
     c.steadyHeading  = get(L"Camera", L"SteadyHeading", c.steadyHeading);
     c.minEyeHeight   = getf(L"Camera", L"MinEyeHeight", c.minEyeHeight, 0.0f, 150.0f);

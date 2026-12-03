@@ -1009,9 +1009,11 @@ int Run(DWORD gamePid, const std::wstring& runtimeJson, int mirrorMode, bool con
             if (headOk) {
                 menuHead = headLoc.pose;
                 menuHeadOk = true;
-                // The head's yaw in LOCAL (whose forward is the body's heading): the twist about +Y, left positive.
+                // The head's yaw against the body's heading: the twist about +Y in LOCAL, left positive -- LOCAL's forward is
+                // the body's heading turned by the turn the game has given the soldier from the head (D121: right positive).
                 const auto& q = headLoc.pose.orientation;
-                pad.SetHeadYaw(2.0f * std::atan2(q.y, q.w));
+                const float taken = g_hdr ? g_hdr->turnTaken : 0.0f;
+                pad.SetHeadYaw(2.0f * std::atan2(q.y, q.w) + ((taken > -4.0f && taken < 4.0f) ? taken : 0.0f));
             }
             if (headOk && viewsOk) {
                 auto toPose = [](const XrPosef& p) {
