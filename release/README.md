@@ -216,6 +216,7 @@ Most things are in the menu. A few you may want to change in the ini:
 | `Hands.ForegripBlend=12 12` | Two-handed aim as before 0.8.18: the gun stops following your other hand at once when it comes within 12 cm of the gun hand (default `5 12`: it eases over between 12 and 5 cm). |
 | `Controls.UseDirection=body` | "Use" prompts that need you to face them (a demolition charge's spot) as before 0.8.19: they go by your soldier's heading, which only the stick turns (default `head`: they go by where you look, so turning round for real works). |
 | `Controls.TurnWithHead=0` | Turning for real as before 0.8.20: only the stick turns your soldier, so after a real turn the compass and the game's "forward" stay where the stick left them (default `1`: your soldier turns with you, and the view doesn't move). |
+| `Weapon.LeftHandMirrorBaked=0` | Left-handed play as in 0.8.20: with the gun in your left hand only the stick turns your soldier, and the arms are drawn the older way (default `1`). |
 | `Comfort.PlantTurn=1` | Planting a charge as before 0.8.19: the game turns your soldier, and the world round you, to face the charge as the plant starts (default `0`: the view stays where it is). |
 | `Input.Controllers=0` | Play with an Xbox controller or mouse and keyboard instead of VR controllers. |
 | `Camera.CinemaScreen=2` | Also show cutscenes on the flat screen (default `1`: menus only). |

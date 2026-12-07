@@ -68,6 +68,7 @@ Config LoadConfig(const std::wstring& dir) {
     if (c.hudCanvas < 640 || c.hudCanvas > 2560) c.hudCanvas = 1280;
     c.weaponTracers  = get(L"Weapon", L"Tracers", c.weaponTracers);
     c.leftHandMirror = get(L"Weapon", L"LeftHandMirror", c.leftHandMirror);
+    c.leftHandMirrorBaked = get(L"Weapon", L"LeftHandMirrorBaked", c.leftHandMirrorBaked);
     {
         wchar_t v[16] = L"";
         GetPrivateProfileStringW(L"Weapon", L"SprintArms", L"idle", v, 16, ini.c_str());

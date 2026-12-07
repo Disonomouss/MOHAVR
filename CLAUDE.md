@@ -109,8 +109,9 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   left-hand mode, the gun hand switched in the menu; `turn6.ps1 [-RightHand]`: left-hand mode's mirror, D124);
   `python work/research/tests/head_sweep.py --from 0 --to 90 --seconds 1.2 [--x 0 --x-to 0.3]` turns the simulator's head
   smoothly (sim_pose.py jumps); `mohavr turn trace` logs each Draw's step for 5 s, `mohavr turn on|off|ini`,
-  `mohavr turn bare|comp`, `mohavr turn torso 0|1` (the bake / the torso not told: tests only), `mohavr turn mirror bare|comp`
-  (left-hand mode's parts through the view's own mirror, as before D124: tests only). In left-hand mode "armik: drawn" is of
+  `mohavr turn bare|comp`, `mohavr turn torso 0|1` (the bake / the torso not told: tests only), `mohavr turn mirror bare|comp|ini`
+  (left-hand mode's parts through the view's own mirror, as before D124: tests only; `[Weapon] LeftHandMirrorBaked=0` is
+  that with D123's hold). In left-hand mode "armik: drawn" is of
   the frame the render thread last drew (its solve, through the mirror it used, against that frame's eye). A test standing
   in a live level for over a minute needs `EnableCheats` then `God` (game commands). With pad `--seq "handframe=room"` and `mohavr arm trace`,
   `tools/wrist_trace.py` shows whether the gun and hands swing with the soldier's turn.

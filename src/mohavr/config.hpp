@@ -52,6 +52,7 @@ struct Config {
     float rackRoundRest  = 1.0f;  // RackRoundRest -- s it lies at your feet before it is gone
     bool  brassMirror   = true;   // [Weapon] BrassMirror -- with the gun in the left hand, the brass thrown mirrored too
     bool  leftHandMirror = true;   // [Weapon] LeftHandMirror -- with the gun in the left hand, the arms and gun drawn mirrored
+    bool  leftHandMirrorBaked = true;  // [Weapon] LeftHandMirrorBaked -- D124: each part through the mirror it was baked for
     int   sprintArms    = 2;      // [Weapon] SprintArms -- what the first-person arms play while sprinting: 0 game, 1 walk, 2 idle
     bool  walkArms      = true;   // [Weapon] WalkArms -- the first-person arms play idle while walking too (idle | game)
     bool  stanceArms    = true;   // [Weapon] StanceArms -- ... and through a crouch / stand: held as idle where drawn (idle | game) (D111)

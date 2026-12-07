@@ -1294,8 +1294,12 @@ void HeadTurnStep(shared::Header* hdr) {
     else if (!g_world.valid) why = "no head-tracked view yet";
     else if (g_cinema || !g_viewIsPlayers) why = "not the player's own view";
     else if (mounted::Manned()) why = "a manned gun";
-    // (D123 held the turn in left-hand mode: the parts were drawn through the next view's mirror, which turns with the
-    // soldier. D124: each baked part is drawn through the mirror it was baked for, and the turn is followed there too.)
+    // D123: drawn through the view's own mirror (as before D124: [Weapon] LeftHandMirrorBaked=0), left-hand mode's parts
+    // show each turn of the soldier doubled for a frame: the turn is held there, by the mode (the host's gun hand,
+    // gunFlags bit 2), not by what a frame draws. (D124, the default: each part through the mirror it was baked for,
+    // and the turn is followed left-handed too. The tests' "mirror bare" follows it, to show what the record fixes.)
+    else if (!g_cfg.leftHandMirrorBaked && !armsik::MirrorTested() && g_cfg.viewModel == 2 && g_cfg.leftHandMirror && (hdr->gunFlags & 4u))
+        why = "the gun in the left hand (Weapon.LeftHandMirrorBaked=0: D123)";
     else if (uselook::HeldYaw(held)) why = "a charge being planted";
     else if (g_landingHeld) why = "the landing's view held";
     else if (hdr->airdrop) why = "the airdrop";  // (D75: freefall, the chute, the flare -- the chute's own steering)
@@ -1360,9 +1364,11 @@ bool TurnTestCommand(const wchar_t* line) {
     } else if (!std::wcscmp(line, L"mohavr turn ini")) {
         g_turnTest = 0;
     } else if (!std::wcscmp(line, L"mohavr turn mirror bare")) {
-        armsik::SetMirrorBare(true);   // (D124: every part through the view's own mirror, as before)
+        armsik::SetMirrorTest(1);   // (D124: every part through the view's own mirror, as before)
     } else if (!std::wcscmp(line, L"mohavr turn mirror comp")) {
-        armsik::SetMirrorBare(false);
+        armsik::SetMirrorTest(2);
+    } else if (!std::wcscmp(line, L"mohavr turn mirror ini")) {
+        armsik::SetMirrorTest(0);
     } else if (!std::wcscmp(line, L"mohavr turn torso 0")) {
         g_turnTorso = false;
     } else if (!std::wcscmp(line, L"mohavr turn torso 1")) {

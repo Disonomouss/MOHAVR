@@ -257,24 +257,29 @@ void NoteBakedMove(std::uintptr_t comp, const M4& d) {
 // 3 deg step). Recorded at the bake instead: M carried by the carry the part got (drawn = P x M x W x inv(W) x M x W =
 // P x W), or M itself for a part put in the real world through M. The render thread draws the frame of the last player
 // view while the game thread bakes the next: the records are latched at the player view (NoteView), as the view's own
-// state is.
+// state is. Uncapped (frame pacing off) about 1 view in 100 begins before the render thread has drawn the frame before
+// (measured: 32 of 2624): the latch before is kept too, and the proxy takes the record whose LocalToWorld is its own --
+// the proxy's transform and its bones are the render thread's, from the same update.
 struct BakedMirrorRec {
     std::uintptr_t comp = 0;
     bool           mirrored = false;
     M4             m{};
+    M4             l2w{};       // the component's LocalToWorld at the bake (the proxy's, for the frame that draws it)
     unsigned       serial = 0;  // (the arms': which solve, for the trace)
     DWORD          tick = 0;
 };
 BakedMirrorRec    g_mirrorPending[kBakeSlots];  // game thread: the bakes since the last player view
 BakedMirrorRec    g_mirrorDrawn[kBakeSlots];    // latched; read on the render thread
+BakedMirrorRec    g_mirrorBefore[kBakeSlots];   // the latch before
+std::atomic<unsigned> g_drawsOwn{0}, g_drawsBefore{0}, g_drawsUnmatched{0};  // (render thread: which record a draw took)
 SRWLOCK           g_mirrorLock = SRWLOCK_INIT;
-std::atomic<bool> g_mirrorBare{false};          // "mohavr turn mirror bare|comp": tests -- the view's own mirror, as before
+std::atomic<int>  g_mirrorTest{0};              // "mohavr turn mirror bare|comp|ini": tests -- 1 the view's own mirror, as before
 // The trace: the arms as solved, by serial, and what the render thread drew them through.
 struct SolvedRec {
     unsigned serial = 0;
     float    elbow[2][3] = {}, wrist[2][3] = {};
 };
-SolvedRec g_solved[8];
+SolvedRec g_solved[32];  // (a pawn sliding along a wall updates the arms several times a tick)
 unsigned  g_solveSerial = 0;
 struct DrawnRec {
     unsigned serial = 0;
@@ -286,10 +291,11 @@ unsigned g_latchedSerial = 0;  // the arms' solve the last player view latched (
 float g_lastElbow[2][3] = {};
 float g_lastWrist[2][3] = {};  // (the trace: the wrists as last solved)
 
-void NoteMirror(std::uintptr_t comp, const M4* carry, bool arms) {
+void NoteMirror(std::uintptr_t comp, const M4* carry, bool arms, const M4& l2w) {
     BakedMirrorRec r;
     r.comp = comp;
     r.tick = GetTickCount();
+    r.l2w = l2w;
     float mn[16];
     if (viewmodel::DrawMirror(mn)) {
         M4 M;
@@ -299,7 +305,7 @@ void NoteMirror(std::uintptr_t comp, const M4* carry, bool arms) {
     }
     if (arms) {
         r.serial = ++g_solveSerial ? g_solveSerial : ++g_solveSerial;  // (never 0)
-        SolvedRec& s = g_solved[r.serial % 8];
+        SolvedRec& s = g_solved[r.serial % 32];
         s.serial = r.serial;
         std::memcpy(s.elbow, g_lastElbow, sizeof(s.elbow));
         std::memcpy(s.wrist, g_lastWrist, sizeof(s.wrist));
@@ -1229,8 +1235,35 @@ void SoldierTurned(float rad) {
 void NoteView() {
     // D124: the bakes since the last view are what this view's frame draws.
     AcquireSRWLockExclusive(&g_mirrorLock);
+    const unsigned drawnNow = g_drawnArms.serial;
+    const bool drawnMirrored = g_drawnArms.mirrored;
+    std::memcpy(g_mirrorBefore, g_mirrorDrawn, sizeof(g_mirrorBefore));
     std::memcpy(g_mirrorDrawn, g_mirrorPending, sizeof(g_mirrorDrawn));
     ReleaseSRWLockExclusive(&g_mirrorLock);
+    // The latch is right only if the render thread has finished the frame before (frame pacing has each Draw wait for the
+    // last one's Present; uncapped, the game thread may be a frame ahead): counted in left-hand mode, per 10 s.
+    {
+        static unsigned views = 0, late = 0, logged = 0;
+        static DWORD nextLog = 0;
+        if (drawnMirrored && g_latchedSerial) {
+            ++views;
+            if (drawnNow != g_latchedSerial) ++late;
+        }
+        const DWORD now = GetTickCount();
+        if (views && static_cast<LONG>(now - nextLog) >= 0) {
+            if (logged < 40 && (late || logged < 2)) {
+                ++logged;
+                MLOG("armik: left-hand mode -- %u of %u views began before the render thread had drawn the frame before; "
+                     "of the parts' draws %u took their own record, %u the one before's, %u had no match (the latest)", late,
+                     views, g_drawsOwn.load(), g_drawsBefore.load(), g_drawsUnmatched.load());
+            }
+            g_drawsOwn = 0;
+            g_drawsBefore = 0;
+            g_drawsUnmatched = 0;
+            views = late = 0;
+            nextLog = now + 10000;
+        }
+    }
     for (const BakedMirrorRec& r : g_mirrorPending)
         if (r.serial && static_cast<int>(r.serial - g_latchedSerial) > 0) g_latchedSerial = r.serial;
     StanceLock& s = g_stance;
@@ -1341,7 +1374,7 @@ void BakeCarrier(std::uintptr_t comp) {
                 for (int c = 0; c < 3; ++c) bones[i].m[r][c] = 0.0f;
         }
         MarkBaked(comp);
-        NoteMirror(comp, nullptr, false);  // (D124: in the real world through M -- drawn through M)
+        NoteMirror(comp, nullptr, false, l2w);  // (D124: in the real world through M -- drawn through M)
         return;
     }
     float gw[16];
@@ -1383,7 +1416,11 @@ void BakeCarrier(std::uintptr_t comp) {
                 for (int c = 0; c < 3; ++c) bones[i].m[r][c] = 0.0f;
     }
     MarkBaked(comp);
-    NoteMirror(comp, carried ? &carriedBy : nullptr, false);
+    {
+        M4 l2wNow;
+        std::memcpy(l2wNow.m, reinterpret_cast<const void*>(comp + l2wo), sizeof(l2wNow.m));
+        NoteMirror(comp, carried ? &carriedBy : nullptr, false, l2wNow);
+    }
 }
 
 // Just before MeshObject->Update (EBX = the component; its LocalToWorld is final): bake the move into a first-person
@@ -1538,7 +1575,7 @@ void OnMeshUpdate(SafetyHookContext& ctx) {
         }
     }
     MarkBaked(comp);
-    NoteMirror(comp, &carry, arms && g_rig.ok && static_cast<int>(sv->bones.size()) == num);
+    NoteMirror(comp, &carry, arms && g_rig.ok && static_cast<int>(sv->bones.size()) == num, l2w);
     static int logged = 0;
     if (logged < 2) {
         ++logged;
@@ -1577,25 +1614,43 @@ bool FreeHandRel(float (&rel)[16]) {
     return true;
 }
 
-bool BakedMirror(std::uintptr_t comp, bool& mirrored, float (&m)[16], unsigned& serial) {
+bool BakedMirror(std::uintptr_t comp, const float (&proxyL2W)[16], bool& mirrored, float (&m)[16], unsigned& serial) {
     const DWORD now = GetTickCount();
     const DWORD window = g_cfg.debugMuzzleFreeze > 0 ? 0xFFFFFFFFu : 250u;  // (as IsBaked: a frozen world keeps its bake)
-    bool found = false;
+    const BakedMirrorRec* own = nullptr;
+    const BakedMirrorRec* latest = nullptr;
+    bool before = false;
     AcquireSRWLockShared(&g_mirrorLock);
     for (const BakedMirrorRec& r : g_mirrorDrawn) {
         if (r.comp != comp || now - r.tick >= window) continue;
-        mirrored = r.mirrored;
-        std::memcpy(m, r.m.m, sizeof(m));
-        serial = r.serial;
-        found = true;
+        latest = &r;
+        if (!std::memcmp(r.l2w.m, proxyL2W, sizeof(r.l2w.m))) own = &r;
         break;
     }
+    if (!own)
+        for (const BakedMirrorRec& r : g_mirrorBefore) {
+            if (r.comp != comp || now - r.tick >= window || std::memcmp(r.l2w.m, proxyL2W, sizeof(r.l2w.m)) != 0) continue;
+            own = &r;
+            before = true;
+            break;
+        }
+    const BakedMirrorRec* use = own ? own : latest;
+    if (use) {
+        mirrored = use->mirrored;
+        std::memcpy(m, use->m.m, sizeof(m));
+        serial = use->serial;
+        if (use->mirrored) (before ? g_drawsBefore : own ? g_drawsOwn : g_drawsUnmatched).fetch_add(1, std::memory_order_relaxed);
+    }
     ReleaseSRWLockShared(&g_mirrorLock);
-    return found;
+    return use != nullptr;
 }
 
-bool MirrorBare() { return g_mirrorBare.load(std::memory_order_relaxed); }
-void SetMirrorBare(bool bare) { g_mirrorBare.store(bare, std::memory_order_relaxed); }
+bool MirrorBare() {
+    const int t = g_mirrorTest.load(std::memory_order_relaxed);
+    return t == 1 || (t == 0 && !g_cfg.leftHandMirrorBaked);
+}
+void SetMirrorTest(int test) { g_mirrorTest.store(test, std::memory_order_relaxed); }
+bool MirrorTested() { return g_mirrorTest.load(std::memory_order_relaxed) != 0; }
 
 void NoteDrawnArms(unsigned serial, bool mirrored, const float (&m)[16]) {
     AcquireSRWLockExclusive(&g_mirrorLock);
@@ -1613,7 +1668,7 @@ bool TraceDrawnMirrored(float (&elbows)[2][3], float (&wrists)[2][3], bool& pair
     d = g_drawnArms;
     ReleaseSRWLockShared(&g_mirrorLock);
     if (!d.serial || !d.mirrored) return false;
-    const SolvedRec& s = g_solved[d.serial % 8];
+    const SolvedRec& s = g_solved[d.serial % 32];
     paired = s.serial == d.serial;
     serial = d.serial;
     if (paired) {

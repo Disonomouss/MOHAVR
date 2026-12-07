@@ -23,9 +23,12 @@ bool Install(const Config& cfg);
 bool IsBaked(std::uintptr_t component);
 // D124: the mirror a baked part is drawn through in left-hand mode (as baked: latched at the player view), and for the
 // arms which solve it was (the trace). False: no record -- the view's own mirror, as before.
-bool BakedMirror(std::uintptr_t component, bool& mirrored, float (&m)[16], unsigned& serial);
-bool MirrorBare();               // tests: "mohavr turn mirror bare" -- the view's own mirror for every part, as before D124
-void SetMirrorBare(bool bare);
+// The record is the one baked with the proxy's own LocalToWorld (the latch's, or the one before's when the render thread
+// is a frame behind), else the latest.
+bool BakedMirror(std::uintptr_t component, const float (&proxyL2W)[16], bool& mirrored, float (&m)[16], unsigned& serial);
+bool MirrorBare();               // the view's own mirror for every part, as before D124 ([Weapon] LeftHandMirrorBaked=0)
+void SetMirrorTest(int test);    // tests, "mohavr turn mirror bare|comp|ini": 1 bare, 2 the record, 0 the ini's
+bool MirrorTested();
 void NoteDrawnArms(unsigned serial, bool mirrored, const float (&m)[16]);  // (render thread: what the arms were drawn through)
 // The trace in left-hand mode: the elbows and wrists of the solve the render thread last drew, through the mirror it used
 // (in: the latest solve's, used if that solve is gone), and which solve. False: not mirrored -- the latest as they are.

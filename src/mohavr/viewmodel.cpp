@@ -214,7 +214,7 @@ void ViewModelTransform(std::uint8_t* proxy, void* view, M4* outL2W, M4* outW2L)
         unsigned serial = 0;
         float bm[16];
         M4 mirror = s.mirror;
-        if (armsik::BakedMirror(comp, baked, bm, serial) && !armsik::MirrorBare()) {
+        if (armsik::BakedMirror(comp, reinterpret_cast<const float (&)[16]>(l2w.m), baked, bm, serial) && !armsik::MirrorBare()) {
             mirrored = baked;
             if (mirrored) std::memcpy(mirror.m, bm, sizeof(mirror.m));
         }
@@ -343,8 +343,10 @@ bool Install(const Config& cfg) {
                    patch::BytesMatch(addr::kProxyDetReaderDecalA, addr::kProxyDetReaderBytes, sizeof(addr::kProxyDetReaderBytes)) &&
                    patch::BytesMatch(addr::kProxyDetReaderDecalB, addr::kProxyDetReaderBytes, sizeof(addr::kProxyDetReaderBytes));
         if (!g_cullOk) g_cfg.leftHandMirror = false;
-        MLOG("viewmodel: Weapon.LeftHandMirror=1 -- %s", g_cullOk ? "with the gun in the left hand, the arms and gun are drawn mirrored"
-                                                                   : "the culling reads differ: no mirroring");
+        MLOG("viewmodel: Weapon.LeftHandMirror=1 -- %s%s", g_cullOk ? "with the gun in the left hand, the arms and gun are drawn mirrored"
+                                                                     : "the culling reads differ: no mirroring",
+             !g_cullOk ? "" : g_cfg.leftHandMirrorBaked ? " (each part through the mirror it was baked for: D124)"
+                                                        : " (LeftHandMirrorBaked=0: the view's own mirror, the real turn held: D123)");
     }
     MLOG("viewmodel: Weapon.ViewModel=%d (%s) -- proxy transform hooked at 0x%08X; grip %.1f %.1f %.1f", cfg.viewModel,
          cfg.viewModel == 1 ? "true 3D" : "in the aiming hand", static_cast<unsigned>(addr::kViewModelTransform), cfg.gripX,

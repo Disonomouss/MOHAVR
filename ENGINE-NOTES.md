@@ -2418,6 +2418,13 @@ So 0.8.0's features aren't the cause. The VR path (D3D9On12, two views) is.
   reaches the camera at the next tick; written during a Draw's command processing (a test command, a snap turn) the next
   Draw's camera can still have the old yaw (one frame "not the player's own view"). Under the parachute the controller is
   in state `Airdrop` and the pawn in `AirDropControlledFall` (`mohavr chute 30`; logs/turn-r1-chute.txt).
+- **The render thread against the player view** (D124, measured in left-hand mode): with frame pacing each Draw waits
+  for the last one's Present, and every first-person part's proxy transform is asked for before the next player view
+  (0 of 898 views otherwise). Uncapped (about 250 fps) the game thread is up to one frame ahead: 16-76 of about 2,500
+  views began before the frame before was drawn, and about half the proxy calls came after the next view (never two
+  behind). A proxy's LocalToWorld is bit for bit the component's at the `MeshObject->Update` hook of the update whose
+  bones it draws (0 of 10,000 calls without a match), so per-update data can be keyed by it. A pawn sliding along a
+  wall updates its first-person parts several times in one tick.
 - **The host's recentre** (D122): a new LOCAL reference space is created with a pose in the runtime's own base space, not
   in the current LOCAL; the host keeps the current LOCAL's yaw and x / z to compose the head's pose onto.
 - **The loaded levels and their actors** (uselook.cpp `Levels`, `LevelActors`; no offset pinned): UWorld (`addr::kGWorld`)

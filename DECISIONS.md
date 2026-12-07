@@ -2456,14 +2456,18 @@ hud, then hold X."
     across the plane.
   - Measured with the mirror the render thread really used (below): the old way, a 40 deg glance flickers the wrists
     2.7 cm on every frame after a 3 deg step; a turn while the head moves 30 cm, 2.9 cm.
-- **What:** the bake records the mirror each part is to be drawn through: M carried by the carry the part got
-  (inv(carry) x M x carry), or M itself for a part put in the real world through M (the rack eject's round, the pouch's
-  magazine). The records are latched at the player view (`armsik::NoteView`), because the render thread draws that
-  view's frame while the game thread already bakes the next. The proxy's baked branch uses the record (and its sign for
+- **What:** `[Weapon] LeftHandMirrorBaked` (shipped **1**). The bake records the mirror each part is to be drawn
+  through: M carried by the carry the part got (inv(carry) x M x carry), or M itself for a part put in the real world
+  through M (the rack eject's round, the pouch's magazine). The proxy's baked branch uses the record (and its sign for
   the culling), not the view's mirror. Nothing else changes: the carry, the IK, the move noted for the flash and brass,
-  the reload's port. With that, D123's hold is removed: the soldier follows the head in left-hand mode too.
-  No new ini switch: `[Controls] TurnWithHead=0` is the switch for the turn; the mirror's change has none (it is what
-  the mirror was meant to do).
+  the reload's port. With that, the soldier follows the head in left-hand mode too.
+  - **Which record a draw takes.** The render thread draws a view's frame while the game thread bakes the next, so the
+    records are latched at the player view (`armsik::NoteView`), and the latch before is kept. The proxy takes the
+    record that was baked with the proxy's own LocalToWorld (the proxy's transform and its bones are the render
+    thread's, from the same update), else the latest. The first version only latched: right with frame pacing, where
+    each Draw waits for the last one's Present; wrong for about half the draws uncapped (below).
+  - **`LeftHandMirrorBaked=0`** is 0.8.20: the view's own mirror, and D123's hold (by the mode: `Weapon.LeftHandMirror`
+    and the host's gun hand, `gunFlags` bit 2).
 - **The trace:** "armik: drawn" in left-hand mode is now of the frame the render thread last drew: the proxy notes which
   solve of the arms it drew and the mirror it used, and the trace puts that solve's elbows and wrists through that
   mirror, against the eye of the view that frame was drawn for. (D123's first version un-mirrored with the state at the
@@ -2490,13 +2494,33 @@ hud, then hold X."
     follows the head", glances of 10 and 40 deg: wrists 0.4 cm from their start, steps 0.14 cm, elbows 0.8 cm.
   - logs/shots/turn-lm3-host.png: the arms and the rifle in the left hand, looked down at, drawn the right way out.
   - Right-handed, nothing changed: turn-rm1's glances give 0.8 cm and 13.2 cm for the elbows, turn-r1's 0.7 and 13.2.
+  - Frame pacing off (`Bridge.Pace=0`, the game at about 250 fps; logs/turn-lp1-*, lp2-*): 16 to 76 of about 2,500
+    views in 10 s began before the render thread had drawn the frame before. Of the parts' draws, about half took the
+    latch's record and half the one before's, by their LocalToWorld; none was without a match (lp2: 5157 / 4907 / 0).
+    Paced (lm5, lm6): 0 of 898 views, every draw its own record. The trace cannot show this (it reads the record a draw
+    took); the counts are the proof.
+  - The final build's whole table again (logs/turn-lm5-*): the glance 3.4 the old way, 0.10-0.17 with the record; the
+    turn with the head's move 2.9 against 0.71; the torso not told 11.5.
+  - `LeftHandMirrorBaked=0` (logs/turn-lk1-*): "turn: held -- the gun in the left hand (Weapon.LeftHandMirrorBaked=0:
+    D123)", the glances as with the turn off.
+  - The one-frame blip of the off hand (0.6-0.8 cm, up and back; D121's "not explained"): it comes with a step of the
+    eye's height in that frame (0.5-1.0 cm) -- the walk's stop in lm2 / lm3, a hit in lm6 (no god mode there: "the
+    game's screen tint runs") -- and the free hand follows a frame late. Right-handed too; not the mirror's, not fixed
+    here.
 - **Not proven:**
   - The headset [H].
   - The off hand's carriers (a grenade, the pistol, the knife, the pouch's magazine, an ejected round) get the same
     record, by the same algebra; none was held during a turn here.
+  - In left-hand mode: a snap turn, a physical crouch, `Weapon.CatchUp=0`, a manned gun, the parachute.
+  - Uncapped, standing still with the head moving sideways (room-scale off): the body's LocalToWorld is the same in
+    both latches, so a late draw takes the latest record and is off by twice that frame's move of the head across the
+    plane. Before D124 every draw was, paced or not.
   - In lm1 (bare, the old way) the off arm alone was 46 cm off for one frame of a glance; not seen again in lm2 or lm3,
     nor with the record. Not explained.
   - The flash and the brass in left-hand mode are placed with the view's mirror at the shot, as before: a shot during a
     fast turn can put the flash a frame's turn off the muzzle (the same as before D124; not measured).
-- **Test notes:** `turn6.ps1 [-RightHand]`; `mohavr turn mirror bare|comp`. A test that stands in a live level for more
-  than a minute needs `EnableCheats` / `God`: lm2's soldier was shot dead before its last phase.
+- **Test notes:** `turn6.ps1 [-RightHand]`; `mohavr turn mirror bare|comp|ini` (bare follows the head with the view's own
+  mirror: what the record fixes). In left-hand mode the log counts, every 10 s, the views that began before the render
+  thread drew the frame before and which record the draws took. A test that stands in a live level for more than a
+  minute needs `EnableCheats` / `God`: lm2's soldier was shot dead before its last phase. A pawn sliding along a wall
+  updates the arms several times a tick (the trace keeps 32 solves for that; with 8, lm5 lost two frames).
