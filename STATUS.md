@@ -35,7 +35,7 @@ and each real turn showed doubled in the drawn hands for a frame (2.3 cm at 3 de
 **Left-hand mode follows the head too** (2026-12-07, D124): each baked part is drawn through the mirror it was baked for
 (recorded at the bake; the proxy takes the record baked with its own LocalToWorld, so it holds with frame pacing off
 too), not the next view's. A glance in left-hand mode now measures as right-handed (wrists 0.14 cm a frame; 2.7 before).
-`[Weapon] LeftHandMirrorBaked=0` is 0.8.20's way (D123's hold). Proven in the simulator. Not released. Open: the headset
+`[Weapon] LeftHandMirrorBaked=0` is 0.8.20's way (D123's hold). Proven in the simulator. Released in 0.8.21. Open: the headset
 [H]; the off hand's carriers weren't held during a turn.
 **A second recentre is no longer off by the first** (2026-12-03, D122): the host created each new LOCAL from the head's
 pose in the current one as if it were the runtime's: after the first recentre, every recentre was off by the one before.
@@ -114,6 +114,7 @@ the view fades in a wall; the menu's Comfort tab (on). Shared block v35.
 **Rings off by default, the firing shake a switch** (2026-10-10, D86-D87): General -> Holster rings / Reload rings
 (off); Comfort -> Firing shake (on). Shared block v34. Released in 0.8.6.
 **The Index's menu controls** (2026-10-09, D85): the Index had no menu bindings (the menu opened, nothing moved it); released in 0.8.5.
+**Release 0.8.21** (published 2026-12-07): left-hand mode's parts drawn through the mirror they were baked for, so a real turn turns the soldier left-handed too (D124; D123's hold behind `Weapon.LeftHandMirrorBaked=0`). Not yet judged in the headset.
 **Release 0.8.20** (published 2026-12-07): a real turn turns the soldier -- the compass, the walk and the game's forward follow the head (D121; held in left-hand mode, D123); a second recentre is no longer off by the first (D122). None yet judged in the headset.
 **Release 0.8.19** (published 2026-11-29): a use prompt's look test follows the head (D117), planting a charge no longer turns the view (D119), the game aims the plant's shot (D120); the tests' background mode (D118, not shipped on). None yet judged in the headset.
 **Release 0.8.18** (published 2026-11-28): the two-handed aim comes in with distance instead of snapping at 12 cm (D116; not yet judged in the headset).
