@@ -2431,8 +2431,9 @@ hud, then hold X."
     ("hand in ctrl"): the solve is right, the mirror it is drawn through is the next view's.
   - Read, not measured: a stick turn in left-hand mode turns the plane the same way, so the same doubling should always
     have been there while the stick turns (no player has reported it).
-- **What:** while the parts are drawn through the mirror (`viewmodel::DrawMirror`), the soldier's heading does not follow
-  the head: "turn: held -- the gun in the left hand (Weapon.LeftHandMirror: D123)". Left-handed players keep 0.8.19's
+- **What:** in left-hand mode (`Weapon.LeftHandMirror=1` and the host's gun hand the left: `gunFlags` bit 2 -- the mode,
+  not what is drawn in a frame, so a dropout of the gun hand's tracking doesn't end the hold) the soldier's heading does
+  not follow the head: "turn: held -- the gun in the left hand (Weapon.LeftHandMirror: D123)". Left-handed players keep 0.8.19's
   behaviour: the stick turns the soldier, D20 / D93 / D117 cover the walk, the torso and the use prompts. Changing hands
   ends the hold as any other (the soldier is turned to the head in one step, the view stays). `Weapon.LeftHandMirror=0`
   (the right arm reaching across) has no mirror and follows the head.

@@ -1284,15 +1284,17 @@ void HeadTurnStep(shared::Header* hdr) {
     std::string state;
     const char* why = nullptr;
     int held = 0;
-    float mirrorNow[16];
     if (!want) why = "off";
     else if (!g_world.valid) why = "no head-tracked view yet";
     else if (g_cinema || !g_viewIsPlayers) why = "not the player's own view";
     else if (mounted::Manned()) why = "a manned gun";
     // D123: the parts are solved in a mirror world across the soldier's centre plane, and drawn through the next view's
     // mirror: a turn of the soldier between the two turns the drawn hands by twice as much (measured: 2.3 cm a frame at
-    // 3 deg). Until the mirror takes the turn, left-hand mode keeps the heading the stick gave.
-    else if (!g_turnMirror && viewmodel::DrawMirror(mirrorNow)) why = "the gun in the left hand (Weapon.LeftHandMirror: D123)";
+    // 3 deg). Until the mirror takes the turn, left-hand mode keeps the heading the stick gave. (By the mode -- the
+    // host's gun hand, gunFlags bit 2 -- not by what is drawn now: a frame without the gun hand's tracking has no mirror,
+    // and would end the hold.)
+    else if (!g_turnMirror && g_cfg.viewModel == 2 && g_cfg.leftHandMirror && (hdr->gunFlags & 4u))
+        why = "the gun in the left hand (Weapon.LeftHandMirror: D123)";
     else if (uselook::HeldYaw(held)) why = "a charge being planted";
     else if (g_landingHeld) why = "the landing's view held";
     else if (hdr->airdrop) why = "the airdrop";  // (D75: freefall, the chute, the flare -- the chute's own steering)
