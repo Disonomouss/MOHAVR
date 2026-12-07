@@ -1387,6 +1387,10 @@ struct Fall {
     float       f0[16] = {}, v0[3] = {}, pre[16] = {};
     float       floorZ = 0.0f, upm = 100.0f;
     float       stopT = 1e9f;  // GOAL C3: the sideways motion stops (a wall)
+    // D124 (left-hand mode): the frames above are in the mirror world of their bake. The mirror each was drawn through --
+    // the samples', and the fall's own (f0's) -- so the fall stays in the real world while the plane moves with the head.
+    float       lastMir[16] = {}, prevMir[16] = {}, mir0[16] = {};
+    bool        lastMirrored = false, prevMirrored = false, mirrored = false;
 } g_fall;
 float g_flipU = 0.0f;       // the held pair's drawn flip (0 = A .. 1 = B), eased toward the half the host says
 std::string g_flipKey;
@@ -1611,6 +1615,20 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
         g_fall = Fall{};
         g_fall.key = key;
     }
+    // D124: the mirror this bake's gun is drawn through in left-hand mode (the view's, carried as the gun is: arms_ik's
+    // record for it).
+    float drawMir[16];
+    bool mirNow = false;
+    {
+        float mir[16];
+        if (viewmodel::DrawMirror(mir)) {
+            float ci[16], t[16];
+            AffineInverse(carry, ci);
+            Mul(ci, mir, t);
+            Mul(t, carry, drawMir);
+            mirNow = true;
+        }
+    }
     auto feetZ = [&]() {  // the floor: the pawn's feet (its location less the collision cylinder's half height)
         float loc[3] = {0, 0, 0};
         const int lo = names::PropertyOffset(pawn, "Location"), co = names::PropertyOffset(pawn, "CylinderComponent");
@@ -1625,10 +1643,9 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
     auto traceFall = [&](const char* what) {
         g_fall.stopT = 1e9f;
         if (!g_cfg.fallTrace) return;
-        float mir[16];
-        const bool mm = viewmodel::DrawMirror(mir);
         const float p0[3] = {g_fall.f0[12], g_fall.f0[13], g_fall.f0[14]}, v0[3] = {g_fall.v0[0], g_fall.v0[1], g_fall.v0[2]};
-        const falltrace::Result ft = falltrace::Trace(pawn, p0, v0, 9.8f * g_fall.upm, g_fall.floorZ, mm ? mir : nullptr);
+        const falltrace::Result ft = falltrace::Trace(pawn, p0, v0, 9.8f * g_fall.upm, g_fall.floorZ,
+                                                      g_fall.mirrored ? g_fall.mir0 : nullptr);  // (the fall's own mirror)
         if (ft.wall || ft.top)
             MLOG("reload: the %s's fall meets %s after %.2f s -- it rests at %.0f (the feet at %.0f)", what,
                  ft.top ? "something under it" : "a wall", ft.stopT, ft.floorZ, g_fall.floorZ);
@@ -1661,6 +1678,23 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
         f[13] = g_fall.f0[13] + g_fall.v0[1] * ts;
         f[14] = std::max(floor, z0 + vz * tl + 0.5f * gz * tl * tl);
         f[15] = 1.0f;
+        // D124: from the fall's mirror world into this bake's (through the real world): the plane has moved with the head.
+        if (g_fall.mirrored && mirNow && !falltrace::MirrorWorldTest() && !armsik::MirrorBare()) {
+            float t2[16];
+            Mul(f, g_fall.mir0, t2);
+            Mul(t2, drawMir, f);
+        }
+        if (g_cfg.debugReloadTrace) {  // where it is drawn in the real world, ten times a second
+            static DWORD lastLog = 0;
+            if (nowTick - lastLog >= 100) {
+                lastLog = nowTick;
+                float w[16];
+                if (mirNow) Mul(f, drawMir, w);
+                else std::memcpy(w, f, sizeof(w));
+                MLOG("reload: trace -- the fall at %.2f s: drawn at %.1f %.1f %.1f in the world%s", t, w[12], w[13], w[14],
+                     mirNow ? " (through the bake's mirror)" : "");
+            }
+        }
         float fgrabInv[16], m1[16], m2[16], move[16];
         AffineInverse(fgrab, fgrabInv);
         Mul(a, fgrabInv, m1);
@@ -1682,8 +1716,19 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
         g_fall.start = nowTick;
         std::memcpy(g_fall.f0, g_fall.last, sizeof(g_fall.f0));
         std::memcpy(g_fall.pre, pre, sizeof(g_fall.pre));
+        // (D124: the fall is in the last sample's mirror world; the sample before brought into it -- a head turning
+        // between the two is no speed of the magazine's.)
+        g_fall.mirrored = g_fall.lastMirrored;
+        std::memcpy(g_fall.mir0, g_fall.lastMir, sizeof(g_fall.mir0));
+        float prevIn[16];
+        std::memcpy(prevIn, g_fall.prev, sizeof(prevIn));
+        if (g_fall.lastMirrored && g_fall.prevMirrored && !falltrace::MirrorWorldTest() && !armsik::MirrorBare()) {
+            float t2[16];
+            Mul(g_fall.prev, g_fall.prevMir, t2);
+            Mul(t2, g_fall.lastMir, prevIn);
+        }
         const float dt = static_cast<float>(g_fall.lastTick - g_fall.prevTick) / 1000.0f;
-        for (int i = 0; i < 3; ++i) g_fall.v0[i] = dt > 0.004f && dt < 0.1f ? (g_fall.last[12 + i] - g_fall.prev[12 + i]) / dt : 0.0f;
+        for (int i = 0; i < 3; ++i) g_fall.v0[i] = dt > 0.004f && dt < 0.1f ? (g_fall.last[12 + i] - prevIn[12 + i]) / dt : 0.0f;
         const float sp = std::sqrt(g_fall.v0[0] * g_fall.v0[0] + g_fall.v0[1] * g_fall.v0[1] + g_fall.v0[2] * g_fall.v0[2]);
         if (sp > 5.0f * upm)
             for (float& x : g_fall.v0) x *= 5.0f * upm / sp;
@@ -1698,15 +1743,25 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
         g_fall.floorZ = feetZ();
         traceFall("magazine");
         if (g_cfg.debugReloadTrace)
-            MLOG("reload: trace -- the magazine falls from %.0f %.0f %.0f at %.0f %.0f %.0f u/s to the floor at %.0f",
-                 g_fall.f0[12], g_fall.f0[13], g_fall.f0[14], g_fall.v0[0], g_fall.v0[1], g_fall.v0[2], g_fall.floorZ);
+            MLOG("reload: trace -- the magazine falls from %.0f %.0f %.0f at %.0f %.0f %.0f u/s to the floor at %.0f (its last two "
+                 "samples %lu ms and %.1f units apart, %.1f as sampled)",
+                 g_fall.f0[12], g_fall.f0[13], g_fall.f0[14], g_fall.v0[0], g_fall.v0[1], g_fall.v0[2], g_fall.floorZ,
+                 static_cast<unsigned long>(g_fall.lastTick - g_fall.prevTick),
+                 std::sqrt((g_fall.last[12] - prevIn[12]) * (g_fall.last[12] - prevIn[12]) + (g_fall.last[13] - prevIn[13]) * (g_fall.last[13] - prevIn[13]) +
+                           (g_fall.last[14] - prevIn[14]) * (g_fall.last[14] - prevIn[14])),
+                 std::sqrt((g_fall.last[12] - g_fall.prev[12]) * (g_fall.last[12] - g_fall.prev[12]) + (g_fall.last[13] - g_fall.prev[13]) * (g_fall.last[13] - g_fall.prev[13]) +
+                           (g_fall.last[14] - g_fall.prev[14]) * (g_fall.last[14] - g_fall.prev[14])));
     }
     if (magState != 3) g_fall.on = false;
     if (haveRf && (magState == 0 || magState == 1 || magState == 2)) {
         std::memcpy(g_fall.prev, g_fall.last, sizeof(g_fall.prev));
         g_fall.prevTick = g_fall.lastTick;
+        std::memcpy(g_fall.prevMir, g_fall.lastMir, sizeof(g_fall.prevMir));
+        g_fall.prevMirrored = g_fall.lastMirrored;
         std::memcpy(g_fall.last, magState == 2 ? fheld : fgrab, sizeof(g_fall.last));
         g_fall.lastTick = nowTick;
+        g_fall.lastMirrored = mirNow;
+        if (mirNow) std::memcpy(g_fall.lastMir, drawMir, sizeof(g_fall.lastMir));
         g_fall.have = true;
     }
     g_fall.lastMag = magState;
@@ -1772,6 +1827,8 @@ void OverrideBones(std::uintptr_t comp, const float* saved, float* bones, int nu
                 g_fall.on = true;
                 g_fall.start = nowTick;
                 std::memcpy(g_fall.f0, fgrab, sizeof(g_fall.f0));
+                g_fall.mirrored = mirNow;  // (D124: in this bake's mirror world)
+                if (mirNow) std::memcpy(g_fall.mir0, drawMir, sizeof(g_fall.mir0));
                 const float id[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
                 std::memcpy(g_fall.pre, id, sizeof(g_fall.pre));
                 const Vec3 o = Norm(Xform(outMesh, 0.0f, a));

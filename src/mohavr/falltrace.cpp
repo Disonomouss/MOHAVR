@@ -1,5 +1,6 @@
 #include "falltrace.hpp"
 
+#include <atomic>
 #include <cmath>
 #include <cwchar>
 
@@ -11,6 +12,8 @@
 
 namespace mohavr::falltrace {
 namespace {
+
+std::atomic<bool> g_mirrorWorldTest{false};  // tests: the fall left in its first frame's mirror world (before D124's fix)
 
 void ToReal(const float* m, const float (&p)[3], float (&out)[3]) {
     if (!m) {
@@ -65,8 +68,17 @@ Result Trace(std::uintptr_t pawn, const float (&p0)[3], const float (&v0)[3], fl
     return r;
 }
 
+bool MirrorWorldTest() { return g_mirrorWorldTest.load(std::memory_order_relaxed); }
+
 bool TestCommand(const wchar_t* line) {
     if (std::wcsncmp(line, L"mohavr falltrace", 16) != 0) return false;
+    int on = 0;
+    if (swscanf_s(line, L"mohavr falltrace mirrorworld %d", &on) == 1) {
+        g_mirrorWorldTest.store(on != 0, std::memory_order_relaxed);
+        MLOG("falltrace: test -- a dropped magazine %s (left-hand mode)", on ? "stays in its first frame's mirror world, as before D124's fix"
+                                                                            : "falls in the real world");
+        return true;
+    }
     float speed = 3.0f, up = 1.0f;
     swscanf_s(line + 16, L"%f %f", &speed, &up);
     const std::uintptr_t pawn = aim::LocalPlayerPawn();

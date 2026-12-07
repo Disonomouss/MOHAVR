@@ -2443,7 +2443,8 @@ hud, then hold X."
 - **The trace:** "armik: drawn" logged the elbows and wrists as solved, which in left-hand mode is the mirror world. It
   now puts them back through the mirror (as drawn): lh1's numbers (31.8 cm) are the mirror world's, lh2's are the drawn
   ones. "gun in hand" and "hand in ctrl" are within the mirror world and unchanged.
-- **Superseded by D124** (2026-12-07, after 0.8.20): the hold is gone; 0.8.20 is the only release with it.
+- **Superseded by D124** (2026-12-07, released in 0.8.21): the hold is no longer the default; it stays behind
+  `[Weapon] LeftHandMirrorBaked=0` (0.8.20's way). 0.8.20 is the only release where it is always on.
 
 ### D124. Left-hand mode: each baked part is drawn through the mirror it was baked for -- Decided 2026-12-07
 - **The player, 2026-12-07:** "Fix it for left handed." (D123's hold, shipped in 0.8.20.)
@@ -2503,6 +2504,23 @@ hud, then hold X."
     turn with the head's move 2.9 against 0.71; the torso not told 11.5.
   - `LeftHandMirrorBaked=0` (logs/turn-lk1-*): "turn: held -- the gun in the left hand (Weapon.LeftHandMirrorBaked=0:
     D123)", the glances as with the turn off.
+  - **The dropped magazine** (found on a read for things kept in the mirror world across frames, before the release;
+    logs/fall-fl1-*, fs2-*, fr1-*). The manual reload's dropped magazine (and the spent case) falls and rests for 2 s in
+    the coordinates of the bake it was dropped in: in left-hand mode, the mirror world of that frame. With the plane
+    now turning with the head, it swung round the head by twice the turn: at rest on the floor, a 60 degree glance drew
+    it up to 91 cm away and back (`mohavr falltrace mirrorworld 1`: the fall as it was). Now the fall keeps the mirror
+    it was dropped in (inv(carry) x M x carry, the gun's record) and each bake brings it through the real world into its
+    own mirror world (f x mir0 x mirNow); the wall trace uses the fall's own mirror. Measured: at rest through the same
+    glance it is drawn at one spot (0.0 cm); dropped in the middle of a 90 degree turn it starts at the gun and rests
+    where it fell, where the old way drew it 59 cm off by the turn's end and 85 cm with the head back. Right-handed
+    (fr1): the code path is not taken, the magazine rests at one spot through the turn. `LeftHandMirrorBaked=0` leaves
+    the fall as in 0.8.20 too. (Before D124 the same swing came with a stick turn or a sideways move of the head in
+    left-hand mode, by this reading; not measured.)
+  - **The drop never has the hand's speed** (found by that test; both hands; not fixed here): the fall takes its speed
+    from the magazine's last two samples, and at every drop traced they were 0 ms and 0.0 units apart (16 drops in the
+    middle of a turn the old way, where the mirror world's position moved about a unit a frame) -- the bake runs more
+    than once a tick, so the two samples are the same. Only the eject's push is ever in v0. The samples' conversion
+    between mirror worlds (for a head turning between them) is in place by the same algebra, and not exercised.
   - The one-frame blip of the off hand (0.6-0.8 cm, up and back; D121's "not explained"): it comes with a step of the
     eye's height in that frame (0.5-1.0 cm) -- the walk's stop in lm2 / lm3, a hit in lm6 (no god mode there: "the
     game's screen tint runs") -- and the free hand follows a frame late. Right-handed too; not the mirror's, not fixed
@@ -2511,6 +2529,7 @@ hud, then hold X."
   - The headset [H].
   - The off hand's carriers (a grenade, the pistol, the knife, the pouch's magazine, an ejected round) get the same
     record, by the same algebra; none was held during a turn here.
+  - The spent case's fall (a bolt action's) shares the magazine's code; only the magazine's was run.
   - In left-hand mode: a snap turn, a physical crouch, `Weapon.CatchUp=0`, a manned gun, the parachute.
   - Uncapped, standing still with the head moving sideways (room-scale off): the body's LocalToWorld is the same in
     both latches, so a late draw takes the latest record and is off by twice that frame's move of the head across the
@@ -2520,7 +2539,9 @@ hud, then hold X."
   - The flash and the brass in left-hand mode are placed with the view's mirror at the shot, as before: a shot during a
     fast turn can put the flash a frame's turn off the muzzle (the same as before D124; not measured).
 - **Test notes:** `turn6.ps1 [-RightHand]`; `mohavr turn mirror bare|comp|ini` (bare follows the head with the view's own
-  mirror: what the record fixes). In left-hand mode the log counts, every 10 s, the views that began before the render
+  mirror: what the record fixes). `fall1.ps1 [-RightHand]` (the dropped magazine at rest through a glance, and dropped
+  in a turn; `Debug.ReloadTrace=1` logs where the fall is drawn in the world ten times a second, `Debug.ReloadSlowMo=4`
+  stretches it to 8 s), `fall2.ps1 -Drops N` (the speed at the drop). In left-hand mode the log counts, every 10 s, the views that began before the render
   thread drew the frame before and which record the draws took. A test that stands in a live level for more than a
   minute needs `EnableCheats` / `God`: lm2's soldier was shot dead before its last phase. A pawn sliding along a wall
   updates the arms several times a tick (the trace keeps 32 solves for that; with 8, lm5 lost two frames).

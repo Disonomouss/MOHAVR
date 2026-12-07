@@ -106,7 +106,8 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   level's cutscene that a registered plant starts ("melee: off -- a cinematic": D120).
 - Real turns (D121, `[Controls] TurnWithHead`): `work/research/tests/turn1.ps1` (`turn2.ps1`: the room step's baseline;
   `turn3.ps1`: the torso on a glance and the parachute; `turn4.ps1`: recentres, D122; `turn5.ps1`: turn3's glances in
-  left-hand mode, the gun hand switched in the menu; `turn6.ps1 [-RightHand]`: left-hand mode's mirror, D124);
+  left-hand mode, the gun hand switched in the menu; `turn6.ps1 [-RightHand]`: left-hand mode's mirror, D124; `fall1.ps1 [-RightHand]`: a dropped magazine through a turn,
+  `mohavr falltrace mirrorworld 0|1`);
   `python work/research/tests/head_sweep.py --from 0 --to 90 --seconds 1.2 [--x 0 --x-to 0.3]` turns the simulator's head
   smoothly (sim_pose.py jumps); `mohavr turn trace` logs each Draw's step for 5 s, `mohavr turn on|off|ini`,
   `mohavr turn bare|comp`, `mohavr turn torso 0|1` (the bake / the torso not told: tests only), `mohavr turn mirror bare|comp|ini`

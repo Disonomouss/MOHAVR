@@ -35,8 +35,10 @@ and each real turn showed doubled in the drawn hands for a frame (2.3 cm at 3 de
 **Left-hand mode follows the head too** (2026-12-07, D124): each baked part is drawn through the mirror it was baked for
 (recorded at the bake; the proxy takes the record baked with its own LocalToWorld, so it holds with frame pacing off
 too), not the next view's. A glance in left-hand mode now measures as right-handed (wrists 0.14 cm a frame; 2.7 before).
-`[Weapon] LeftHandMirrorBaked=0` is 0.8.20's way (D123's hold). Proven in the simulator. Released in 0.8.21. Open: the headset
-[H]; the off hand's carriers weren't held during a turn.
+`[Weapon] LeftHandMirrorBaked=0` is 0.8.20's way (D123's hold). A dropped magazine's fall is kept in the real world
+there too (it swung up to 91 cm round the head on a glance). Proven in the simulator. Released in 0.8.21. Open: the headset
+[H]; the off hand's carriers weren't held during a turn; a dropped magazine never gets the hand's speed (either hand: the
+bake runs more than once a tick, so the fall's two samples are the same -- found, not fixed).
 **A second recentre is no longer off by the first** (2026-12-03, D122): the host created each new LOCAL from the head's
 pose in the current one as if it were the runtime's: after the first recentre, every recentre was off by the one before.
 Found while testing D121; proven in the simulator (four in a row, each at the head's heading). Released in 0.8.20.

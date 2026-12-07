@@ -14,6 +14,9 @@ struct Result {
     bool  wall = false, top = false;
 };
 
+// Tests ("mohavr falltrace mirrorworld 1"): left-hand mode's fall as before D124's fix.
+bool MirrorWorldTest();
+
 // p0, v0: units and units/s (the bake's world); g: units/s^2 (down); floorZ: the floor if nothing is in the way. `mirror`
 // (row vectors, drawn = baked x M), when the bake is in the left-hand mode's mirror world, maps the points into the real
 // world for the traces (heights and times are the same in both: the mirror is a vertical plane).
