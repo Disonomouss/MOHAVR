@@ -2510,11 +2510,24 @@ hud, then hold X."
     now turning with the head, it swung round the head by twice the turn: at rest on the floor, a 60 degree glance drew
     it up to 91 cm away and back (`mohavr falltrace mirrorworld 1`: the fall as it was). Now the fall keeps the mirror
     it was dropped in (inv(carry) x M x carry, the gun's record) and each bake brings it through the real world into its
-    own mirror world (f x mir0 x mirNow); the wall trace uses the fall's own mirror. Measured: at rest through the same
-    glance it is drawn at one spot (0.0 cm); dropped in the middle of a 90 degree turn it starts at the gun and rests
-    where it fell, where the old way drew it 59 cm off by the turn's end and 85 cm with the head back. Right-handed
-    (fr1): the code path is not taken, the magazine rests at one spot through the turn. `LeftHandMirrorBaked=0` leaves
-    the fall as in 0.8.20 too. (Before D124 the same swing came with a stick turn or a sideways move of the head in
+    own mirror world (f x mir0 x mirNow); the wall trace uses the fall's own mirror.
+    - **As drawn** (the host's frames, logs/shots/fall-fc2-*; `fall3.ps1`): the Garand's clip dropped at yaw 0 and
+      looked at from 40 degrees round, 25 cm to the side, looking down (X); dropped with the head already there (Y,
+      the reference: its mirror is the bake's own); X the old way (Z). All three drops start at the same spot in the
+      world (1813.6 6169.5). The clip is at 606.3, 324.9 px in X and 605.0, 325.7 in Y (1.5 px: about half a
+      centimetre on the floor), and at 492.3, 415.8 in Z (144 px away). The crops side by side:
+      logs/shots/fall-fc2-XYZ-crop.png.
+    - **The log's trace** ("the fall at .. s: drawn at"; fl1): the old way, at rest, a 60 degree glance takes it up to
+      90.9 cm away and back; dropped in the middle of a 90 degree turn it rests 57 cm from where it fell at the turn's
+      end and 88 cm with the head back. With the fix the trace gives one spot (0.0), which it must: it puts the bake's
+      frame back through the bake's mirror, so for the fix it is the algebra, not a measurement -- the captures are.
+      A mid-turn drop does start at the gun's real spot (1813.6 6169.5 against 1813.6 6169.4 at yaw 0).
+    - Right-handed (fr1): the code path is not taken, the magazine rests at one spot through the turn.
+      `LeftHandMirrorBaked=0` leaves the fall as in 0.8.20 too (by the code's gate; not run).
+    - fl2 (the final build) lost the device twice at the start of its old-way phase ("Present FAILED 0x88760868", each
+      followed by a Reset that succeeded), as many earlier logs have; not explained, not seen in the four runs around
+      it or in the release cycle. fc1's first step to the pose slid the room 27 cm in the world (a soldier stands
+      beside the player there), which is why fc2 does two rounds of the poses first. (Before D124 the same swing came with a stick turn or a sideways move of the head in
     left-hand mode, by this reading; not measured.)
   - **The drop never has the hand's speed** (found by that test; both hands; not fixed here): the fall takes its speed
     from the magazine's last two samples, and at every drop traced they were 0 ms and 0.0 units apart (16 drops in the
@@ -2541,7 +2554,8 @@ hud, then hold X."
 - **Test notes:** `turn6.ps1 [-RightHand]`; `mohavr turn mirror bare|comp|ini` (bare follows the head with the view's own
   mirror: what the record fixes). `fall1.ps1 [-RightHand]` (the dropped magazine at rest through a glance, and dropped
   in a turn; `Debug.ReloadTrace=1` logs where the fall is drawn in the world ten times a second, `Debug.ReloadSlowMo=4`
-  stretches it to 8 s), `fall2.ps1 -Drops N` (the speed at the drop). In left-hand mode the log counts, every 10 s, the views that began before the render
+  stretches it to 8 s), `fall2.ps1 -Drops N` (the speed at the drop), `fall3.ps1` (the captures; the simulator's two
+  eyes are at the head's centre, so the eyes' images differ by their projections only). In left-hand mode the log counts, every 10 s, the views that began before the render
   thread drew the frame before and which record the draws took. A test that stands in a live level for more than a
   minute needs `EnableCheats` / `God`: lm2's soldier was shot dead before its last phase. A pawn sliding along a wall
   updates the arms several times a tick (the trace keeps 32 solves for that; with 8, lm5 lost two frames).
