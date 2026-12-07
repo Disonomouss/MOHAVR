@@ -2429,8 +2429,9 @@ hud, then hold X."
     were 2.3 cm off on every frame after a step and back on the next (a flicker), up to 4.9 cm; the elbows travelled up
     to 6.6 cm (0.3 with the switch off). The hand stayed within 0.5 cm of its controller in the mirror world's own terms
     ("hand in ctrl"): the solve is right, the mirror it is drawn through is the next view's.
-  - Read, not measured: a stick turn in left-hand mode turns the plane the same way, so the same doubling should always
-    have been there while the stick turns (no player has reported it).
+  - A stick turn in left-hand mode does not double (first written here as "read, not measured: it should"; measured
+    for D124, it doesn't): the stick's turn is in the body's move the parts are carried by, and the mirror carried by
+    that move is the next view's.
 - **What:** in left-hand mode (`Weapon.LeftHandMirror=1` and the host's gun hand the left: `gunFlags` bit 2 -- the mode,
   not what is drawn in a frame, so a dropout of the gun hand's tracking doesn't end the hold) the soldier's heading does
   not follow the head: "turn: held -- the gun in the left hand (Weapon.LeftHandMirror: D123)". Left-handed players keep 0.8.19's
@@ -2442,8 +2443,60 @@ hud, then hold X."
 - **The trace:** "armik: drawn" logged the elbows and wrists as solved, which in left-hand mode is the mirror world. It
   now puts them back through the mirror (as drawn): lh1's numbers (31.8 cm) are the mirror world's, lh2's are the drawn
   ones. "gun in hand" and "hand in ctrl" are within the mirror world and unchanged.
-- **Open:** the turn in left-hand mode. The bake would have to carry the parts by the turn of the mirror between the two
-  views (a turn of twice the soldier's, the other way), for the arms, the gun and every other mirrored part (the off
-  hand's things, the muzzle's flash, the melee's points); or the mirror's plane would have to stop turning with the
-  head. `mohavr turn mirror 1` follows the head in left-hand mode for that work (tests only). The stick turn's own
-  doubling is the same fix.
+- **Superseded by D124** (2026-12-07, after 0.8.20): the hold is gone; 0.8.20 is the only release with it.
+
+### D124. Left-hand mode: each baked part is drawn through the mirror it was baked for -- Decided 2026-12-07
+- **The player, 2026-12-07:** "Fix it for left handed." (D123's hold, shipped in 0.8.20.)
+- **Found:**
+  - A baked part (the arms, the gun, the off hand's carriers) is solved in the mirror world of the view before, M, and
+    carried by the body's move since, W. The proxy drew it through the mirror of the view it is drawn in (the render
+    thread reads the view's state). For a walk or a stick turn that mirror is M carried by W, and drawn = P x M x W x
+    (inv(W) x M x W) = P x W: exact. Anything else that moves the plane between the two views is doubled in the drawn
+    part: the soldier's turn after the head (D121 keeps it out of W: the view doesn't move), and the head's own move
+    across the plane.
+  - Measured with the mirror the render thread really used (below): the old way, a 40 deg glance flickers the wrists
+    2.7 cm on every frame after a 3 deg step; a turn while the head moves 30 cm, 2.9 cm.
+- **What:** the bake records the mirror each part is to be drawn through: M carried by the carry the part got
+  (inv(carry) x M x carry), or M itself for a part put in the real world through M (the rack eject's round, the pouch's
+  magazine). The records are latched at the player view (`armsik::NoteView`), because the render thread draws that
+  view's frame while the game thread already bakes the next. The proxy's baked branch uses the record (and its sign for
+  the culling), not the view's mirror. Nothing else changes: the carry, the IK, the move noted for the flash and brass,
+  the reload's port. With that, D123's hold is removed: the soldier follows the head in left-hand mode too.
+  No new ini switch: `[Controls] TurnWithHead=0` is the switch for the turn; the mirror's change has none (it is what
+  the mirror was meant to do).
+- **The trace:** "armik: drawn" in left-hand mode is now of the frame the render thread last drew: the proxy notes which
+  solve of the arms it drew and the mirror it used, and the trace puts that solve's elbows and wrists through that
+  mirror, against the eye of the view that frame was drawn for. (D123's first version un-mirrored with the state at the
+  Draw's end: an assumption about what was drawn, not a measurement.) Right-handed, the trace is as it was.
+- **Proven [S]** (work/research/tests/turn6.ps1, background mode, god mode; the gun hand switched to the left in the
+  menu; `mohavr turn mirror bare` = the view's own mirror as before, `comp` = the recorded one; logs/turn-lm3-*, and
+  the same script right-handed, logs/turn-rm1-*). The wrists' largest step in a frame / the elbows' farthest travel, cm:
+
+  | | left, as before (bare) | left, D124 | right-handed |
+  |---|---|---|---|
+  | a 40 deg glance, 0.3 s each way | 2.7 / 3.7 | 0.14 / 0.7 | 0.14 / 0.8 |
+  | the same, the torso not told | - | 0.14 / 11.2 | 0.10 / 13.2 |
+  | the same, the turn off | - | 0.10 / 0.3 | 0.10 / 0.5 |
+  | a 60 deg turn while the head moves 30 cm | 2.9 | 0.71 | 0.71 |
+  | a walk after a 60 deg real turn | 0.14-0.24 | 0.7-0.8 (below) | 0.4 |
+  | a stick turn (the hands held in the room: the turn's own) | 1.0-1.6 | 1.1-1.7 | 0.9-1.1 |
+
+  - The torso's sign in the mirror is right: told, the elbows stay (0.7 cm); not told, they swing 11.2 cm as right-handed.
+  - A stick turn measures the same both ways over three runs (lm1-lm3): it never doubled (D123's note corrected).
+  - The walk's 0.7-0.8 cm is one frame, after the walk has stopped (lm2 and lm3): the head's z steps 0.6-0.8 cm in a frame and the off
+    hand's wrist goes up by as much and back. The same blip was seen right-handed in D121 (turn-r1-on40: 0.7 cm, "not
+    explained"); it is not the mirror's. During the walk itself both ways hold within 0.1 cm.
+  - The default build (logs/turn-lm4-*, turn5.ps1, no test switches): in left-hand mode "turn: the soldier's heading
+    follows the head", glances of 10 and 40 deg: wrists 0.4 cm from their start, steps 0.14 cm, elbows 0.8 cm.
+  - logs/shots/turn-lm3-host.png: the arms and the rifle in the left hand, looked down at, drawn the right way out.
+  - Right-handed, nothing changed: turn-rm1's glances give 0.8 cm and 13.2 cm for the elbows, turn-r1's 0.7 and 13.2.
+- **Not proven:**
+  - The headset [H].
+  - The off hand's carriers (a grenade, the pistol, the knife, the pouch's magazine, an ejected round) get the same
+    record, by the same algebra; none was held during a turn here.
+  - In lm1 (bare, the old way) the off arm alone was 46 cm off for one frame of a glance; not seen again in lm2 or lm3,
+    nor with the record. Not explained.
+  - The flash and the brass in left-hand mode are placed with the view's mirror at the shot, as before: a shot during a
+    fast turn can put the flash a frame's turn off the muzzle (the same as before D124; not measured).
+- **Test notes:** `turn6.ps1 [-RightHand]`; `mohavr turn mirror bare|comp`. A test that stands in a live level for more
+  than a minute needs `EnableCheats` / `God`: lm2's soldier was shot dead before its last phase.

@@ -249,7 +249,6 @@ int   g_turnTest = 0;             // "mohavr turn on|off|ini": 1 on, 2 off, 0 th
 DWORD g_turnTraceUntil = 0;       // "mohavr turn trace": each Draw's step logged for 5 s
 bool  g_turnBare = false;         // "mohavr turn bare|comp": tests -- the parts' bake not told of the turn (what it fixes)
 bool  g_turnTorso = true;         // "mohavr turn torso 0|1": tests -- the arms' torso not told (what it fixes)
-bool  g_turnMirror = false;       // "mohavr turn mirror 1|0": tests -- followed in left-hand mode too (D123: what it holds)
 
 // M7: how the player's last head-tracked view mapped LOCAL into the world (game thread; PoseToWorld).
 struct WorldMap {
@@ -757,23 +756,30 @@ void __fastcall Hook_Draw(void* self, void* /*edx*/, void* viewport, void* canva
         // Research (D99): what this Draw showed -- the elbows as last solved, against this Draw's eye, and the pawn.
         float el[2][3], hp[3], hy = 0.0f, hu = 100.0f;
         const std::uintptr_t tp = aim::LocalPlayerPawn();
-        if (armsik::TraceDrawn(el) && view::HeadInWorld(hp, hy, hu) && tp) {
+        // (D124: each Draw's eye by the arms' solve its frame shows -- the left-hand trace is of the frame last drawn.)
+        static float eyeOf[8][3];
+        static unsigned eyeSerial[8];
+        const bool haveHead = view::HeadInWorld(hp, hy, hu);
+        if (haveHead) {
+            const unsigned ls = armsik::LatchedArmsSerial();
+            eyeSerial[ls % 8] = ls;
+            std::memcpy(eyeOf[ls % 8], hp, sizeof(hp));
+        }
+        if (armsik::TraceDrawn(el) && haveHead && tp) {
             static unsigned drawNo = 0;
             float pl[3];
             names::ReadVector(tp + addr::kActorLocation, pl);
             float wr[2][3] = {};
             bool two = false;
             armsik::TraceWrists(wr, two);
-            // Left-hand mode: the solve is in the mirror world, whose plane turns with the soldier (with the head: D121).
-            // As drawn: back through the mirror.
-            float mr[16];
-            if (viewmodel::DrawMirror(mr)) {
-                auto through = [&mr](float (&p)[3]) {
-                    const float x = p[0], y = p[1], z = p[2];
-                    for (int i = 0; i < 3; ++i) p[i] = x * mr[i] + y * mr[4 + i] + z * mr[8 + i] + mr[12 + i];
-                };
-                through(el[0]); through(el[1]); through(wr[0]); through(wr[1]);
-            }
+            // Left-hand mode: the solve is in the mirror world. As drawn (D124): the solve the render thread last drew,
+            // back through the mirror it drew it through (a frame behind this Draw's eye).
+            bool paired = true;
+            unsigned drawnSerial = 0;
+            const bool viaMirror = armsik::TraceDrawnMirrored(el, wr, paired, drawnSerial);
+            static int unpaired = 0;
+            if (viaMirror && !paired && unpaired++ < 5) MLOG("armik: drawn -- the solve the render thread drew is gone (the latest used)");
+            if (viaMirror && paired && eyeSerial[drawnSerial % 8] == drawnSerial) std::memcpy(hp, eyeOf[drawnSerial % 8], sizeof(hp));
             const int co = names::PropertyOffset(tp, "CurrentActivity");
             float gh[6], hc[6], lockW = 0.0f;
             armsik::TraceGun(gh, hc, lockW);
@@ -1288,13 +1294,8 @@ void HeadTurnStep(shared::Header* hdr) {
     else if (!g_world.valid) why = "no head-tracked view yet";
     else if (g_cinema || !g_viewIsPlayers) why = "not the player's own view";
     else if (mounted::Manned()) why = "a manned gun";
-    // D123: the parts are solved in a mirror world across the soldier's centre plane, and drawn through the next view's
-    // mirror: a turn of the soldier between the two turns the drawn hands by twice as much (measured: 2.3 cm a frame at
-    // 3 deg). Until the mirror takes the turn, left-hand mode keeps the heading the stick gave. (By the mode -- the
-    // host's gun hand, gunFlags bit 2 -- not by what is drawn now: a frame without the gun hand's tracking has no mirror,
-    // and would end the hold.)
-    else if (!g_turnMirror && g_cfg.viewModel == 2 && g_cfg.leftHandMirror && (hdr->gunFlags & 4u))
-        why = "the gun in the left hand (Weapon.LeftHandMirror: D123)";
+    // (D123 held the turn in left-hand mode: the parts were drawn through the next view's mirror, which turns with the
+    // soldier. D124: each baked part is drawn through the mirror it was baked for, and the turn is followed there too.)
     else if (uselook::HeldYaw(held)) why = "a charge being planted";
     else if (g_landingHeld) why = "the landing's view held";
     else if (hdr->airdrop) why = "the airdrop";  // (D75: freefall, the chute, the flare -- the chute's own steering)
@@ -1358,10 +1359,10 @@ bool TurnTestCommand(const wchar_t* line) {
         g_turnTest = 2;
     } else if (!std::wcscmp(line, L"mohavr turn ini")) {
         g_turnTest = 0;
-    } else if (!std::wcscmp(line, L"mohavr turn mirror 1")) {
-        g_turnMirror = true;
-    } else if (!std::wcscmp(line, L"mohavr turn mirror 0")) {
-        g_turnMirror = false;
+    } else if (!std::wcscmp(line, L"mohavr turn mirror bare")) {
+        armsik::SetMirrorBare(true);   // (D124: every part through the view's own mirror, as before)
+    } else if (!std::wcscmp(line, L"mohavr turn mirror comp")) {
+        armsik::SetMirrorBare(false);
     } else if (!std::wcscmp(line, L"mohavr turn torso 0")) {
         g_turnTorso = false;
     } else if (!std::wcscmp(line, L"mohavr turn torso 1")) {
@@ -1373,7 +1374,8 @@ bool TurnTestCommand(const wchar_t* line) {
     }
     MLOG("turn: test -- '%ls'; the soldier's heading %s the head%s; taken so far %.1f deg", line,
          (g_turnTest == 1 || (g_turnTest == 0 && g_cfg.turnWithHead)) ? "follows" : "does not follow",
-         g_turnBare ? " (the parts' bake NOT told: tests)" : g_turnTorso ? "" : " (the arms' torso NOT told: tests)", static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
+         g_turnBare ? " (the parts' bake NOT told: tests)" : !g_turnTorso ? " (the arms' torso NOT told: tests)"
+         : armsik::MirrorBare() ? " (left-hand mode's parts through the view's own mirror: tests)" : "", static_cast<float>(static_cast<std::int16_t>(static_cast<std::uint16_t>(g_turnTaken & 0xFFFF))) * 360.0f / 65536.0f);
     return true;
 }
 

@@ -21,6 +21,16 @@ bool Install(const Config& cfg);
 
 // Render thread: whether this first-person part's bone matrices already carry the move (drawn as is).
 bool IsBaked(std::uintptr_t component);
+// D124: the mirror a baked part is drawn through in left-hand mode (as baked: latched at the player view), and for the
+// arms which solve it was (the trace). False: no record -- the view's own mirror, as before.
+bool BakedMirror(std::uintptr_t component, bool& mirrored, float (&m)[16], unsigned& serial);
+bool MirrorBare();               // tests: "mohavr turn mirror bare" -- the view's own mirror for every part, as before D124
+void SetMirrorBare(bool bare);
+void NoteDrawnArms(unsigned serial, bool mirrored, const float (&m)[16]);  // (render thread: what the arms were drawn through)
+// The trace in left-hand mode: the elbows and wrists of the solve the render thread last drew, through the mirror it used
+// (in: the latest solve's, used if that solve is gone), and which solve. False: not mirrored -- the latest as they are.
+bool TraceDrawnMirrored(float (&elbows)[2][3], float (&wrists)[2][3], bool& paired, unsigned& serial);
+unsigned LatchedArmsSerial();    // the arms' solve this Draw's view latched (the one this Draw's frame shows)
 // Game thread: the move this part was last baked with (world, row-major: drawn = the game's pose x d), if within 250 ms.
 bool BakedMove(std::uintptr_t component, float (&d)[16]);
 // Game thread (round 31): the free support hand's frame in its controller's frame (world axes; the mirror world's when

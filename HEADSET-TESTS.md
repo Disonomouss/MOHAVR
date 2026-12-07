@@ -2516,8 +2516,8 @@ soldier is turned. Before, after turning round for real, you had to turn with th
 and the way the game thinks you face all follow where you look. The world itself shouldn't move when you turn.
 `[Controls] TurnWithHead=0` in the ini brings back the old way (only the stick turns him).
 
-**Left-handed:** with the gun in your left hand this is held back for now (D123): only the stick turns your soldier, as
-before. The questions below are for the gun in the right hand.
+**Left-handed:** 0.8.20 held this back with the gun in your left hand (D123). After 0.8.20 it works there too (D124):
+question 9 is for the left hand.
 
 **How to try it:** stand still, then turn round slowly for real, then quickly. Watch the compass on your wrist. Then walk
 forward with the stick after turning.
@@ -2532,6 +2532,9 @@ forward with the stick after turning.
    facing where you were looking? (D122: before, the second and later recentres turned the world.)
 7. A mounted gun, a ladder, the parachute, crouching for real: anything odd when you turn for real during them?
 8. Glance left and right a little with the gun held still: do your shoulders and arms stay put? (yes/no)
+9. (After 0.8.20, D124) With the gun in your LEFT hand: turn your head quickly left and right, and turn round for real.
+   Do the gun, your hands and anything in your off hand stay exactly on the controllers, with no flicker? And does the
+   compass turn with you as it does right-handed? (describe)
 
 ## Template
 

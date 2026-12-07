@@ -106,12 +106,13 @@ HEADSET-TESTS.md. A session running `/goal` works through `GOAL.md` (its checkli
   level's cutscene that a registered plant starts ("melee: off -- a cinematic": D120).
 - Real turns (D121, `[Controls] TurnWithHead`): `work/research/tests/turn1.ps1` (`turn2.ps1`: the room step's baseline;
   `turn3.ps1`: the torso on a glance and the parachute; `turn4.ps1`: recentres, D122; `turn5.ps1`: turn3's glances in
-  left-hand mode, the gun hand switched in the menu, D123);
+  left-hand mode, the gun hand switched in the menu; `turn6.ps1 [-RightHand]`: left-hand mode's mirror, D124);
   `python work/research/tests/head_sweep.py --from 0 --to 90 --seconds 1.2 [--x 0 --x-to 0.3]` turns the simulator's head
   smoothly (sim_pose.py jumps); `mohavr turn trace` logs each Draw's step for 5 s, `mohavr turn on|off|ini`,
-  `mohavr turn bare|comp`, `mohavr turn torso 0|1` (the bake / the torso not told: tests only), `mohavr turn mirror 1|0`
-  (followed in left-hand mode too, where D123 holds it: tests only). In left-hand mode "armik: drawn" gives the elbows and
-  wrists as drawn (back through the mirror). With pad `--seq "handframe=room"` and `mohavr arm trace`,
+  `mohavr turn bare|comp`, `mohavr turn torso 0|1` (the bake / the torso not told: tests only), `mohavr turn mirror bare|comp`
+  (left-hand mode's parts through the view's own mirror, as before D124: tests only). In left-hand mode "armik: drawn" is of
+  the frame the render thread last drew (its solve, through the mirror it used, against that frame's eye). A test standing
+  in a live level for over a minute needs `EnableCheats` then `God` (game commands). With pad `--seq "handframe=room"` and `mohavr arm trace`,
   `tools/wrist_trace.py` shows whether the gun and hands swing with the soldier's turn.
 - Scope tests (SCOPE-DESIGN 3): the simulator reports both eyes at the head's centre, so a test puts the eyepiece before the
   head's centre (`work/research/tests/scope3.ps1 -Gun -Key -Ex -Ey -Ez -Pitch -Zoom`); the host logs "scope: looking

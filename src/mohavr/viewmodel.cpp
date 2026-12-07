@@ -203,21 +203,33 @@ void ViewModelTransform(std::uint8_t* proxy, void* view, M4* outL2W, M4* outW2L)
     s = g_state;
     ReleaseSRWLockShared(&g_lock);
     const bool mirrorNow = fov != 0.0f && s.mirrored && s.valid && GetTickCount() - s.tick <= 250;
-    if (fov != 0.0f) SetDeterminantSign(proxy, mirrorNow);
     const M4& l2w = *reinterpret_cast<const M4*>(proxy + addr::kProxyLocalToWorld);
     const M4& w2l = *reinterpret_cast<const M4*>(proxy + addr::kProxyWorldToLocal);
     if (fov != 0.0f && armsik::IsBaked(comp)) {
         // The move (and the arms' IK) is already in this part's bone matrices, from the same frame for the arms and
-        // the gun: drawn where it is, without the flat-screen FOV trick -- through the mirror in left-hand mode.
-        if (mirrorNow) {
-            *outL2W = Mul(l2w, s.mirror);
-            *outW2L = Mul(s.mirror, w2l);
+        // the gun: drawn where it is, without the flat-screen FOV trick -- through the mirror in left-hand mode. D124:
+        // the mirror it was baked for (the view before's, carried as the part was), not this view's: the plane moves
+        // between the two with the soldier's turn after the head and with the head itself.
+        bool mirrored = mirrorNow, baked = false;
+        unsigned serial = 0;
+        float bm[16];
+        M4 mirror = s.mirror;
+        if (armsik::BakedMirror(comp, baked, bm, serial) && !armsik::MirrorBare()) {
+            mirrored = baked;
+            if (mirrored) std::memcpy(mirror.m, bm, sizeof(mirror.m));
+        }
+        SetDeterminantSign(proxy, mirrored);
+        if (serial) armsik::NoteDrawnArms(serial, mirrored, reinterpret_cast<const float (&)[16]>(mirror.m));
+        if (mirrored) {
+            *outL2W = Mul(l2w, mirror);
+            *outW2L = Mul(mirror, w2l);
         } else {
             *outL2W = l2w;
             *outW2L = w2l;
         }
         return;
     }
+    if (fov != 0.0f) SetDeterminantSign(proxy, mirrorNow);
     if (fov == 0.0f || !s.valid || GetTickCount() - s.tick > 250) {
         g_hook.thiscall<void>(proxy, view, outL2W, outW2L);  // not the first-person model, or not the player's view
         return;

@@ -250,6 +250,68 @@ void NoteBakedMove(std::uintptr_t comp, const M4& d) {
     g_bakedMoves[slot] = BakedMoveRec{comp, d, now};
 }
 
+// D124 (left-hand mode): the mirror each baked part is drawn through. A part is solved in the mirror world of the view
+// before it (M) and was drawn through the mirror of the view it is drawn in: for a walk or a stick turn that mirror is M
+// carried by the body's move, and the two cancel; for anything else that moves the plane between the two views -- the
+// soldier's turn after the head (D121), the head's own move -- the drawn part moved by twice as much (D123: 2.3 cm at a
+// 3 deg step). Recorded at the bake instead: M carried by the carry the part got (drawn = P x M x W x inv(W) x M x W =
+// P x W), or M itself for a part put in the real world through M. The render thread draws the frame of the last player
+// view while the game thread bakes the next: the records are latched at the player view (NoteView), as the view's own
+// state is.
+struct BakedMirrorRec {
+    std::uintptr_t comp = 0;
+    bool           mirrored = false;
+    M4             m{};
+    unsigned       serial = 0;  // (the arms': which solve, for the trace)
+    DWORD          tick = 0;
+};
+BakedMirrorRec    g_mirrorPending[kBakeSlots];  // game thread: the bakes since the last player view
+BakedMirrorRec    g_mirrorDrawn[kBakeSlots];    // latched; read on the render thread
+SRWLOCK           g_mirrorLock = SRWLOCK_INIT;
+std::atomic<bool> g_mirrorBare{false};          // "mohavr turn mirror bare|comp": tests -- the view's own mirror, as before
+// The trace: the arms as solved, by serial, and what the render thread drew them through.
+struct SolvedRec {
+    unsigned serial = 0;
+    float    elbow[2][3] = {}, wrist[2][3] = {};
+};
+SolvedRec g_solved[8];
+unsigned  g_solveSerial = 0;
+struct DrawnRec {
+    unsigned serial = 0;
+    bool     mirrored = false;
+    M4       m{};
+};
+DrawnRec g_drawnArms;       // (render thread, under g_mirrorLock)
+unsigned g_latchedSerial = 0;  // the arms' solve the last player view latched (the trace: that view's eye)
+float g_lastElbow[2][3] = {};
+float g_lastWrist[2][3] = {};  // (the trace: the wrists as last solved)
+
+void NoteMirror(std::uintptr_t comp, const M4* carry, bool arms) {
+    BakedMirrorRec r;
+    r.comp = comp;
+    r.tick = GetTickCount();
+    float mn[16];
+    if (viewmodel::DrawMirror(mn)) {
+        M4 M;
+        std::memcpy(M.m, mn, sizeof(M.m));
+        r.m = carry ? Mul(Mul(AffineInverse(*carry), M), *carry) : M;
+        r.mirrored = true;
+    }
+    if (arms) {
+        r.serial = ++g_solveSerial ? g_solveSerial : ++g_solveSerial;  // (never 0)
+        SolvedRec& s = g_solved[r.serial % 8];
+        s.serial = r.serial;
+        std::memcpy(s.elbow, g_lastElbow, sizeof(s.elbow));
+        std::memcpy(s.wrist, g_lastWrist, sizeof(s.wrist));
+    }
+    int slot = 0;
+    for (int i = 0; i < kBakeSlots; ++i) {
+        if (g_mirrorPending[i].comp == comp) { slot = i; break; }
+        if (r.tick - g_mirrorPending[i].tick > r.tick - g_mirrorPending[slot].tick) slot = i;
+    }
+    g_mirrorPending[slot] = r;
+}
+
 void MarkBaked(std::uintptr_t comp) {
     const DWORD now = GetTickCount();
     int slot = 0;
@@ -355,8 +417,6 @@ int FingerIndex(const char* name) {
 // Research: "mohavr arm trace" -- each solve's torso turn and elbows for 3 s; and, per Draw (vr_view), the elbows as the
 // last solve before it left them against that Draw's eye (D99: what is drawn).
 DWORD g_armTraceUntil = 0;
-float g_lastElbow[2][3] = {};
-float g_lastWrist[2][3] = {};  // (the trace: the wrists as last solved)
 
 // D93 (the player: physical turning "results in the arms twisting"): the torso's turn from the soldier's heading (radians;
 // the soldier's heading itself, the stick's turns included, is not in it). D98 (a player: "the IK is completely bugged and
@@ -1167,6 +1227,12 @@ void SoldierTurned(float rad) {
 }
 
 void NoteView() {
+    // D124: the bakes since the last view are what this view's frame draws.
+    AcquireSRWLockExclusive(&g_mirrorLock);
+    std::memcpy(g_mirrorDrawn, g_mirrorPending, sizeof(g_mirrorDrawn));
+    ReleaseSRWLockExclusive(&g_mirrorLock);
+    for (const BakedMirrorRec& r : g_mirrorPending)
+        if (r.serial && static_cast<int>(r.serial - g_latchedSerial) > 0) g_latchedSerial = r.serial;
     StanceLock& s = g_stance;
     s.haveViewCam = false;
     // The parts' last update before this Draw is what it shows: the reference for a change that begins next.
@@ -1275,9 +1341,12 @@ void BakeCarrier(std::uintptr_t comp) {
                 for (int c = 0; c < 3; ++c) bones[i].m[r][c] = 0.0f;
         }
         MarkBaked(comp);
+        NoteMirror(comp, nullptr, false);  // (D124: in the real world through M -- drawn through M)
         return;
     }
     float gw[16];
+    bool carried = false;
+    M4 carriedBy = kIdentity;
     const bool pistol = comp == offpistol::CarrierComponent();
     const bool knifeItem = !pistol && comp == knife::CarrierComponent();
     if (pistol ? offpistol::CarrierFrame(gw) : knifeItem ? knife::CarrierFrame(gw) : offhand::CarrierFrame(gw)) {
@@ -1287,7 +1356,11 @@ void BakeCarrier(std::uintptr_t comp) {
         // The body's move since the view the frame comes from (Weapon.CatchUp), as the arms' hand gets it: the hand and
         // the item in it can't separate while walking.
         M4 W;
-        if (g_cfg.catchUp && CarryNow(aim::LocalPlayerPawn(), W)) G = Mul(G, W);
+        if (g_cfg.catchUp && CarryNow(aim::LocalPlayerPawn(), W)) {
+            G = Mul(G, W);
+            carried = true;
+            carriedBy = W;
+        }
         const M4 k = Mul(G, AffineInverse(l2w));
         for (int i = 0; i < num; ++i) {
             M4 b = sv->bones[i];
@@ -1310,6 +1383,7 @@ void BakeCarrier(std::uintptr_t comp) {
                 for (int c = 0; c < 3; ++c) bones[i].m[r][c] = 0.0f;
     }
     MarkBaked(comp);
+    NoteMirror(comp, carried ? &carriedBy : nullptr, false);
 }
 
 // Just before MeshObject->Update (EBX = the component; its LocalToWorld is final): bake the move into a first-person
@@ -1464,6 +1538,7 @@ void OnMeshUpdate(SafetyHookContext& ctx) {
         }
     }
     MarkBaked(comp);
+    NoteMirror(comp, &carry, arms && g_rig.ok && static_cast<int>(sv->bones.size()) == num);
     static int logged = 0;
     if (logged < 2) {
         ++logged;
@@ -1499,6 +1574,62 @@ bool BakedMove(std::uintptr_t comp, float (&d)[16]) {
 bool FreeHandRel(float (&rel)[16]) {
     if (!g_freeRelTick || GetTickCount() - g_freeRelTick > 250) return false;
     std::memcpy(rel, g_freeRel.m, sizeof(rel));
+    return true;
+}
+
+bool BakedMirror(std::uintptr_t comp, bool& mirrored, float (&m)[16], unsigned& serial) {
+    const DWORD now = GetTickCount();
+    const DWORD window = g_cfg.debugMuzzleFreeze > 0 ? 0xFFFFFFFFu : 250u;  // (as IsBaked: a frozen world keeps its bake)
+    bool found = false;
+    AcquireSRWLockShared(&g_mirrorLock);
+    for (const BakedMirrorRec& r : g_mirrorDrawn) {
+        if (r.comp != comp || now - r.tick >= window) continue;
+        mirrored = r.mirrored;
+        std::memcpy(m, r.m.m, sizeof(m));
+        serial = r.serial;
+        found = true;
+        break;
+    }
+    ReleaseSRWLockShared(&g_mirrorLock);
+    return found;
+}
+
+bool MirrorBare() { return g_mirrorBare.load(std::memory_order_relaxed); }
+void SetMirrorBare(bool bare) { g_mirrorBare.store(bare, std::memory_order_relaxed); }
+
+void NoteDrawnArms(unsigned serial, bool mirrored, const float (&m)[16]) {
+    AcquireSRWLockExclusive(&g_mirrorLock);
+    g_drawnArms.serial = serial;
+    g_drawnArms.mirrored = mirrored;
+    std::memcpy(g_drawnArms.m.m, m, sizeof(g_drawnArms.m.m));
+    ReleaseSRWLockExclusive(&g_mirrorLock);
+}
+
+unsigned LatchedArmsSerial() { return g_latchedSerial; }
+
+bool TraceDrawnMirrored(float (&elbows)[2][3], float (&wrists)[2][3], bool& paired, unsigned& serial) {
+    DrawnRec d;
+    AcquireSRWLockShared(&g_mirrorLock);
+    d = g_drawnArms;
+    ReleaseSRWLockShared(&g_mirrorLock);
+    if (!d.serial || !d.mirrored) return false;
+    const SolvedRec& s = g_solved[d.serial % 8];
+    paired = s.serial == d.serial;
+    serial = d.serial;
+    if (paired) {
+        std::memcpy(elbows, s.elbow, sizeof(elbows));
+        std::memcpy(wrists, s.wrist, sizeof(wrists));
+    }
+    auto through = [&d](float (&p)[3]) {
+        const V3 q = Origin(Mul(Translate(V3{p[0], p[1], p[2]}), d.m));
+        p[0] = q.x;
+        p[1] = q.y;
+        p[2] = q.z;
+    };
+    for (int i = 0; i < 2; ++i) {
+        through(elbows[i]);
+        through(wrists[i]);
+    }
     return true;
 }
 

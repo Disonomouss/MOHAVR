@@ -230,8 +230,6 @@ Most things are in the menu. A few you may want to change in the ini:
 - **Mounted MG42s:** by default you aim a manned MG42 with your head (and turn it with the stick), as the flat game does;
   the menu's Weapons tab can switch it to your gun hand. It keeps the game's belt reload.
 
-- **Left-handed:** with the gun in your left hand, turning round for real doesn't turn your soldier yet (the compass
-  stays where the stick left it, as before 0.8.20). The stick turns him as always.
 - **StG44:** working the cocking handle doesn't open the ejection port. The game's model has the bolt and the dust
   cover built into the gun's body, so only the handle and its rod move.
 - **Wrist HUD:** the panels dim when the gun passes in front of them, but the off hand's own fingers can still show
