@@ -2516,6 +2516,9 @@ soldier is turned. Before, after turning round for real, you had to turn with th
 and the way the game thinks you face all follow where you look. The world itself shouldn't move when you turn.
 `[Controls] TurnWithHead=0` in the ini brings back the old way (only the stick turns him).
 
+**Left-handed:** with the gun in your left hand this is held back for now (D123): only the stick turns your soldier, as
+before. The questions below are for the gun in the right hand.
+
 **How to try it:** stand still, then turn round slowly for real, then quickly. Watch the compass on your wrist. Then walk
 forward with the stick after turning.
 

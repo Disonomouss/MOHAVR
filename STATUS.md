@@ -28,11 +28,14 @@ at the PC; Steam's copy.
 the head each frame, and takes that turn off the view's mapping so the world doesn't move. The compass, the walk and the
 game's own facing tests now go where the player looks. The gun and arms are kept in the hands through the turn (the bake
 is told, as for a room step), so is the arms' torso, and the host's move stick subtracts the turn (shared block v40). Held
-under the parachute (and, by its gate, on a manned gun: not run); a recentre drops the turn taken. Proven in the simulator. Not released. Open: the
-headset [H]; a manned gun, ladders, left-hand mode weren't run.
+under the parachute (and, by its gate, on a manned gun: not run); a recentre drops the turn taken. Proven in the simulator.
+**Held in left-hand mode** (2026-12-07, D123): the parts are drawn through a mirror that turns with the soldier, and each
+real turn showed doubled in the drawn hands for a frame (2.3 cm at 3 deg); with the gun in the left hand only the stick
+turns him, as before. Released in 0.8.20. Open: the headset [H]; a manned gun and ladders weren't run; the turn in
+left-hand mode (D123's open item).
 **A second recentre is no longer off by the first** (2026-12-03, D122): the host created each new LOCAL from the head's
 pose in the current one as if it were the runtime's: after the first recentre, every recentre was off by the one before.
-Found while testing D121; proven in the simulator (four in a row, each at the head's heading). Not released.
+Found while testing D121; proven in the simulator (four in a row, each at the head's heading). Released in 0.8.20.
 **The game aims a charge's plant** (2026-11-29, D120): planting "fires" the charge, and the level's charge-placed event
 goes to whatever that shot hits; the mod's hand aim sent it wherever the gun hand pointed (in three of four test plants a
 wall: no cutscene after). The hand's aim now stands down while the charge is in hand. Released in 0.8.19.
@@ -107,6 +110,7 @@ the view fades in a wall; the menu's Comfort tab (on). Shared block v35.
 **Rings off by default, the firing shake a switch** (2026-10-10, D86-D87): General -> Holster rings / Reload rings
 (off); Comfort -> Firing shake (on). Shared block v34. Released in 0.8.6.
 **The Index's menu controls** (2026-10-09, D85): the Index had no menu bindings (the menu opened, nothing moved it); released in 0.8.5.
+**Release 0.8.20** (published 2026-12-07): a real turn turns the soldier -- the compass, the walk and the game's forward follow the head (D121; held in left-hand mode, D123); a second recentre is no longer off by the first (D122). None yet judged in the headset.
 **Release 0.8.19** (published 2026-11-29): a use prompt's look test follows the head (D117), planting a charge no longer turns the view (D119), the game aims the plant's shot (D120); the tests' background mode (D118, not shipped on). None yet judged in the headset.
 **Release 0.8.18** (published 2026-11-28): the two-handed aim comes in with distance instead of snapping at 12 cm (D116; not yet judged in the headset).
 **Release 0.8.17** (published 2026-11-25): Auto resolution by default (D107), Perfect landing (D108), physical crouch's arms (D109), the cutscenes' bars (D110), the arms and gun still through a crouch or stand (D111-D115; D115 not yet judged in the headset).

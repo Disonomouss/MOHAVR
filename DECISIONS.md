@@ -2389,8 +2389,7 @@ hud, then hold X."
     cause is not established.
   - A recentre after a hold during which a turn was taken and the head then moved (turn-r1's held recentre had the head
     still after the hold; turn-c1's held case had no turn taken).
-  - Left-hand mode was read, not run: the torso's turn is kept in the real world's sense (its target from the mirrored
-    hands is turned back; only its result is mirrored), so the soldier's turn is taken off it the same way.
+  - Left-hand mode: run on 2026-12-07 and found wrong; held there (D123).
 - **What changes for players:**
   - With it on, `MoveDirection=body` ("look around while walking straight") does the same as `head`: the body is
     where you look.
@@ -2418,3 +2417,32 @@ hud, then hold X."
   the old" for the second), and the game's head yaw against the soldier was 0 after each.
 - **Not proven:** a recentre with the head away from the room's centre after an earlier recentre (the simulator's head
   stayed at x 0, z 0; the position is composed the same way as the yaw).
+
+### D123. Left-hand mode keeps the stick's heading: the real turn waits for the mirror -- Decided 2026-12-07
+- **Found** running D121 in left-hand mode before releasing it (work/research/tests/turn5.ps1: the gun hand switched to
+  the left in the menu, then turn3's glances; logs/turn-lh1-*, lh2-*):
+  - With the gun in the left hand the parts are solved in a mirror world, reflected across the soldier's centre plane
+    through the head (round 25, `Weapon.LeftHandMirror`), from the view before; they are drawn through the mirror of
+    the view they are drawn in. With D121 that plane turns with the head. A turn of the soldier between the two views
+    turns the drawn hands and arms about the head by twice the turn.
+  - Measured (lh2, as drawn): a 40 deg glance in 0.3 s (the simulator's head steps 3 deg every other frame). The wrists
+    were 2.3 cm off on every frame after a step and back on the next (a flicker), up to 4.9 cm; the elbows travelled up
+    to 6.6 cm (0.3 with the switch off). The hand stayed within 0.5 cm of its controller in the mirror world's own terms
+    ("hand in ctrl"): the solve is right, the mirror it is drawn through is the next view's.
+  - Read, not measured: a stick turn in left-hand mode turns the plane the same way, so the same doubling should always
+    have been there while the stick turns (no player has reported it).
+- **What:** while the parts are drawn through the mirror (`viewmodel::DrawMirror`), the soldier's heading does not follow
+  the head: "turn: held -- the gun in the left hand (Weapon.LeftHandMirror: D123)". Left-handed players keep 0.8.19's
+  behaviour: the stick turns the soldier, D20 / D93 / D117 cover the walk, the torso and the use prompts. Changing hands
+  ends the hold as any other (the soldier is turned to the head in one step, the view stays). `Weapon.LeftHandMirror=0`
+  (the right arm reaching across) has no mirror and follows the head.
+- **Proven [S]** (logs/turn-lh3-*): in left-hand mode the hold is logged and the glances give the switch-off numbers
+  (wrists 0.4 cm from their start, largest step 0.14 cm; elbows 0.4 cm) at 10 and 40 deg.
+- **The trace:** "armik: drawn" logged the elbows and wrists as solved, which in left-hand mode is the mirror world. It
+  now puts them back through the mirror (as drawn): lh1's numbers (31.8 cm) are the mirror world's, lh2's are the drawn
+  ones. "gun in hand" and "hand in ctrl" are within the mirror world and unchanged.
+- **Open:** the turn in left-hand mode. The bake would have to carry the parts by the turn of the mirror between the two
+  views (a turn of twice the soldier's, the other way), for the arms, the gun and every other mirrored part (the off
+  hand's things, the muzzle's flash, the melee's points); or the mirror's plane would have to stop turning with the
+  head. `mohavr turn mirror 1` follows the head in left-hand mode for that work (tests only). The stick turn's own
+  doubling is the same fix.

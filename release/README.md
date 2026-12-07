@@ -1,4 +1,4 @@
-# MOHAVR 0.8.19: VR for Medal of Honor: Airborne
+# MOHAVR 0.8.20: VR for Medal of Honor: Airborne
 
 MOHAVR turns the PC version of *Medal of Honor: Airborne* (Steam or the EA app) into a VR game. You get a stereo,
 head-tracked view, motion controllers with guns held in your hands, and physical interactions: holsters on your body,
@@ -24,7 +24,7 @@ wrist. An in-headset menu adjusts all of it. This is a **test build**: read "Kno
 
 ## Install
 
-**Setup program (recommended):** run `MOHAVR-0.8.19-Setup.exe`.
+**Setup program (recommended):** run `MOHAVR-0.8.20-Setup.exe`.
 - It finds the game through Steam or the EA app. If it can't, browse to the game's folder: the one that contains
   `UnrealEngine3\Binaries\MOHA.exe`.
 - It adds three files next to `MOHA.exe`: `dinput8.dll`, `MOHAVR-host.exe` and `MOHAVR.ini`. Nothing of the game's
@@ -37,7 +37,7 @@ wrist. An in-headset menu adjusts all of it. This is a **test build**: read "Kno
 - Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose
   "More info", then "Run anyway".
 
-**Zip (manual):** unzip `MOHAVR-0.8.19.zip` anywhere and double-click `install.cmd`. If your game is somewhere neither
+**Zip (manual):** unzip `MOHAVR-0.8.20.zip` anywhere and double-click `install.cmd`. If your game is somewhere neither
 Steam nor the EA app knows about, run `install.ps1 -GameDir "<game folder>"` instead. It also sets the 4 GB flag
 (`-Keep2GB` leaves `MOHA.exe` alone). The EA app installs under Program Files: right-click `install.cmd` (and later
 `uninstall.cmd`) and choose "Run as administrator".
@@ -161,7 +161,8 @@ trigger or A selects, and B goes back or closes. Up from the first item reaches 
   - Screen distance and Screen size: the flat screen for menus, cutscenes and the mission openings
   - Holster rings and Reload rings (off by default; near = when a hand comes close, or always)
 - **Comfort**
-  - Turning (smooth, snap 30 or 45 degrees), Move direction (where you look, or your body), Sticks (swap them)
+  - Turning (smooth, snap 30 or 45 degrees), Move direction (where you look, or your body), Sticks (swap them).
+    Turning round for real turns your soldier too: the compass and the way he walks follow where you look.
   - Room-scale walk (on by default): walk around your room and your soldier walks with you; walls stop him, and the
     view fades if you walk on into one
   - Vignette (none by default; light, strong): darkens the edges while the stick moves or turns you
@@ -214,6 +215,7 @@ Most things are in the menu. A few you may want to change in the ini:
 | `Weapon.StanceArms=game` | Let the game animate your arms and gun as you crouch or stand (default `idle`: they stay in your hands). |
 | `Hands.ForegripBlend=12 12` | Two-handed aim as before 0.8.18: the gun stops following your other hand at once when it comes within 12 cm of the gun hand (default `5 12`: it eases over between 12 and 5 cm). |
 | `Controls.UseDirection=body` | "Use" prompts that need you to face them (a demolition charge's spot) as before 0.8.19: they go by your soldier's heading, which only the stick turns (default `head`: they go by where you look, so turning round for real works). |
+| `Controls.TurnWithHead=0` | Turning for real as before 0.8.20: only the stick turns your soldier, so after a real turn the compass and the game's "forward" stay where the stick left them (default `1`: your soldier turns with you, and the view doesn't move). |
 | `Comfort.PlantTurn=1` | Planting a charge as before 0.8.19: the game turns your soldier, and the world round you, to face the charge as the plant starts (default `0`: the view stays where it is). |
 | `Input.Controllers=0` | Play with an Xbox controller or mouse and keyboard instead of VR controllers. |
 | `Camera.CinemaScreen=2` | Also show cutscenes on the flat screen (default `1`: menus only). |
@@ -228,6 +230,8 @@ Most things are in the menu. A few you may want to change in the ini:
 - **Mounted MG42s:** by default you aim a manned MG42 with your head (and turn it with the stick), as the flat game does;
   the menu's Weapons tab can switch it to your gun hand. It keeps the game's belt reload.
 
+- **Left-handed:** with the gun in your left hand, turning round for real doesn't turn your soldier yet (the compass
+  stays where the stick left it, as before 0.8.20). The stick turns him as always.
 - **StG44:** working the cocking handle doesn't open the ejection port. The game's model has the bolt and the dust
   cover built into the gun's body, so only the handle and its rod move.
 - **Wrist HUD:** the panels dim when the gun passes in front of them, but the off hand's own fingers can still show
